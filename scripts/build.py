@@ -43,18 +43,12 @@ def wrap(title: str, body: str) -> str:
             f"<body>{body}</body></html>")
 
 
-SPECIAL_ENCRYPTED = {"encrypted", "interview-prep", "trips"}  # password-protected pages
-
-
 def main() -> None:
     if OUT.exists():
         shutil.rmtree(OUT)
     (OUT / "pages").mkdir(parents=True)
     # Folders listed under their own heading instead of "Workbooks"
     SPECIAL_SECTIONS = {
-        "encrypted": "Encrypted pages",
-        "interview-prep": "Encrypted pages",
-        "trips": "Encrypted pages",
         "hello-workbook": "Tools",
     }
     entries = []
