@@ -198,17 +198,11 @@ table.mat td.hl{background:color-mix(in srgb,var(--c2) 30%,transparent)}table.ma
 </tr>
 </thead>
 <tbody>
-<tr>
-<td></td>
-<td></td>
-<td></td>
-<td></td>
-</tr>
+<tr><td><strong>Batch GD</strong></td><td>all m examples</td><td>exact gradient, smooth path to the minimum</td><td>one step needs a full pass over the data, which is far too slow for millions of examples</td></tr>
+<tr><td><strong>Stochastic GD (SGD)</strong></td><td>1 random example</td><td>very cheap steps, starts improving immediately; the noise can help it escape shallow local minima</td><td>noisy and zig-zagging; it keeps bouncing around the minimum instead of settling</td></tr>
+<tr><td><strong>Mini-batch GD</strong></td><td>e.g. 32–256 examples</td><td>the middle ground: steadier than SGD, much cheaper than batch, and matrix operations on a batch run efficiently on GPUs</td><td>— (this is the deep-learning default)</td></tr>
 </tbody>
 </table>
-<p>| <strong>Batch GD</strong> | all m examples | exact gradient, smooth path to the minimum | one step needs a full pass over the data, which is far too slow for millions of examples |
-| <strong>Stochastic GD (SGD)</strong> | 1 random example | very cheap steps, starts improving immediately; the noise can help it escape shallow local minima | noisy and zig-zagging; it keeps bouncing around the minimum instead of settling |
-| <strong>Mini-batch GD</strong> | e.g. 32–256 examples | the middle ground: steadier than SGD, much cheaper than batch, and matrix operations on a batch run efficiently on GPUs | — (this is the deep-learning default) |</p>
 <p><strong>Feature scaling:</strong> if area ranges from 0 to 300 and bedrooms from 1 to 5, the cost surface becomes a long, narrow valley. Gradient descent zig-zags across the steep direction and crawls along the flat one. Scaling all features to similar ranges (for example, standardizing to mean 0 and std 1) makes the bowl round, so the steps head straight to the minimum.</p>
 <div data-widget="variants"></div>
 
@@ -324,17 +318,11 @@ As p̂ → 0, the cost → ∞. So the model is strongly pushed away from confid
 </tr>
 </thead>
 <tbody>
-<tr>
-<td></td>
-<td></td>
-<td></td>
-<td></td>
-</tr>
+<tr><td>Regression (a price)</td><td>linear, no activation</td><td>the output can be any real number</td><td>MSE</td></tr>
+<tr><td>Binary (spam or not)</td><td>1 sigmoid neuron</td><td>the output is P(class 1) in (0,1)</td><td>binary cross-entropy</td></tr>
+<tr><td>Multi-class (digit 0–9)</td><td>k neurons + softmax</td><td>the outputs form a distribution that sums to 1</td><td>cross-entropy</td></tr>
 </tbody>
 </table>
-<p>| Regression (a price) | linear, no activation | the output can be any real number | MSE |
-| Binary (spam or not) | 1 sigmoid neuron | the output is P(class 1) in (0,1) | binary cross-entropy |
-| Multi-class (digit 0–9) | k neurons + softmax | the outputs form a distribution that sums to 1 | cross-entropy |</p>
 <h2>3.7 Backpropagation: how an MLP learns</h2>
 <p><strong>The problem:</strong> a deep network might have millions of weights. For gradient descent you need ∂E/∂w for <strong>every</strong> weight. Nudging each weight one at a time to see what happens would take millions of forward passes per step, which is impossible.</p>
 <p><strong>The tool: the chain rule.</strong> If y = g(x) and z = f(y), then <strong>dz/dx = (dz/dy)·(dy/dx)</strong>. Effects multiply along a chain. If x affects z through two paths, add the two chains together.</p>
@@ -489,16 +477,11 @@ As p̂ → 0, the cost → ∞. So the model is strongly pushed away from confid
 </tr>
 </thead>
 <tbody>
-<tr>
-<td></td>
-<td></td>
-<td></td>
-</tr>
+<tr><td>Overfitting</td><td>too much freedom, so the model memorizes noise</td><td>early stopping, L1/L2, dropout, data augmentation</td></tr>
+<tr><td>Vanishing/exploding gradients</td><td>a product of many factors &lt; 1 or &gt; 1 in backprop</td><td>Glorot/He initialization, ReLU family, batch norm, gradient clipping (exploding)</td></tr>
+<tr><td>Slow training</td><td>plain GD only sees the current slope and uses one global learning rate</td><td>momentum, Nesterov, RMSProp, Adam</td></tr>
 </tbody>
 </table>
-<p>| Overfitting | too much freedom, so the model memorizes noise | early stopping, L1/L2, dropout, data augmentation |
-| Vanishing/exploding gradients | a product of many factors &lt; 1 or &gt; 1 in backprop | Glorot/He initialization, ReLU family, batch norm, gradient clipping (exploding) |
-| Slow training | plain GD only sees the current slope and uses one global learning rate | momentum, Nesterov, RMSProp, Adam |</p>
 <p><strong>Exam strategy:</strong> for any "what does X fix" question, find X's row in this table. Options naming problems from a <em>different</em> row are the distractors.</p>
 <hr />
 <h1>LECTURE 5: Convolutional Neural Networks</h1>
@@ -603,21 +586,16 @@ As p̂ → 0, the cost → ∞. So the model is strongly pushed away from confid
 </tr>
 </thead>
 <tbody>
-<tr>
-<td></td>
-<td></td>
-<td></td>
-</tr>
+<tr><td>Input</td><td>28×28 grey image</td><td>[batch, 28, 28, 1]</td></tr>
+<tr><td>Conv 1</td><td>32 filters, 5×5, padding <em>same</em>, ReLU</td><td>[batch, 28, 28, 32]</td></tr>
+<tr><td>Pool 1</td><td>max 2×2, stride 2</td><td>[batch, 14, 14, 32]</td></tr>
+<tr><td>Conv 2</td><td>64 filters, 5×5, padding <em>same</em>, ReLU</td><td>[batch, 14, 14, 64]</td></tr>
+<tr><td>Pool 2</td><td>max 2×2, stride 2</td><td>[batch, 7, 7, 64]</td></tr>
+<tr><td>Flatten</td><td>—</td><td>[batch, 3136] (= 7·7·64)</td></tr>
+<tr><td>Dense</td><td>1,024 neurons, ReLU (+ dropout)</td><td>[batch, 1024]</td></tr>
+<tr><td>Output</td><td>10 neurons, softmax</td><td>[batch, 10]</td></tr>
 </tbody>
 </table>
-<p>| Input | 28×28 grey image | [batch, 28, 28, 1] |
-| Conv 1 | 32 filters, 5×5, padding <em>same</em>, ReLU | [batch, 28, 28, 32] |
-| Pool 1 | max 2×2, stride 2 | [batch, 14, 14, 32] |
-| Conv 2 | 64 filters, 5×5, padding <em>same</em>, ReLU | [batch, 14, 14, 64] |
-| Pool 2 | max 2×2, stride 2 | [batch, 7, 7, 64] |
-| Flatten | — | [batch, 3136] (= 7·7·64) |
-| Dense | 1,024 neurons, ReLU (+ dropout) | [batch, 1024] |
-| Output | 10 neurons, softmax | [batch, 10] |</p>
 <p>How to read it:</p>
 <ul>
 <li><strong>Padding "same"</strong> keeps 28×28 through Conv 1, and each pool halves the size: 28 → 14 → 7.</li>
@@ -651,32 +629,484 @@ As p̂ → 0, the cost → ∞. So the model is strongly pushed away from confid
 </tr>
 </thead>
 <tbody>
-<tr>
-<td></td>
-<td></td>
-<td></td>
-</tr>
+<tr><td>Receptive field</td><td>the small input region one neuron sees</td><td>nearby pixels matter most</td></tr>
+<tr><td>Filter / kernel</td><td>small learned weight grid = feature detector</td><td>learn edges, curves, then parts</td></tr>
+<tr><td>Weight sharing</td><td>all positions use the same filter</td><td>far fewer parameters; detect a feature anywhere</td></tr>
+<tr><td>Padding</td><td>zeros around the border</td><td>keep the size ("same"), use edge pixels</td></tr>
+<tr><td>Stride</td><td>step between filter positions</td><td>downsample, save computation</td></tr>
+<tr><td>Feature maps</td><td>one output map per filter</td><td>detect many kinds of features</td></tr>
+<tr><td>Pooling</td><td>max/mean over small windows, no weights</td><td>shrink maps, shift tolerance, bigger receptive fields</td></tr>
+<tr><td>Flatten + dense</td><td>features → class scores</td><td>final classification with softmax</td></tr>
+<tr><td>Output size</td><td>⌊(n + 2p − f)/s⌋ + 1</td><td>exam calculation</td></tr>
+<tr><td>Params per conv layer</td><td>(f·f·C_in + 1)·C_out</td><td>independent of image size</td></tr>
 </tbody>
 </table>
-<p>| Receptive field | the small input region one neuron sees | nearby pixels matter most |
-| Filter / kernel | small learned weight grid = feature detector | learn edges, curves, then parts |
-| Weight sharing | all positions use the same filter | far fewer parameters; detect a feature anywhere |
-| Padding | zeros around the border | keep the size ("same"), use edge pixels |
-| Stride | step between filter positions | downsample, save computation |
-| Feature maps | one output map per filter | detect many kinds of features |
-| Pooling | max/mean over small windows, no weights | shrink maps, shift tolerance, bigger receptive fields |
-| Flatten + dense | features → class scores | final classification with softmax |
-| Output size | ⌊(n + 2p − f)/s⌋ + 1 | exam calculation |
-| Params per conv layer | (f·f·C_in + 1)·C_out | independent of image size |</p>
+<hr />
+<h1>LECTURE 6: Modular AI Systems with Hopsworks (guest lecture, Jim Dowling)</h1>
+<p>This lecture is the MLOps block of the exam. About a quarter of the past-exam questions (feature stores, pipelines, event time, time travel, feature views, on-demand features, testing) come from it. The whole lecture answers one question: <strong>how do you build an ML system whose data keeps changing, without the training and serving code drifting apart?</strong></p>
+
+<h2>6.1 An ML system is mostly not ML code</h2>
+<p>The opening figure (after Sculley et al., <em>Hidden Technical Debt in ML Systems</em>, 2015) shows the model code as a small box surrounded by much bigger ones: data collection and verification, feature engineering, configuration, resource management, serving infrastructure, monitoring, metadata. <strong>Most of the work, and most of the technical debt, is the system around the model.</strong></p>
+<p><strong>Why the data matters most: it is dynamic.</strong> The lecture ranks systems by the data they use:</p>
+<ul>
+<li><strong>Static data</strong> (a Kaggle dataset): train once, done. Lowest business value.</li>
+<li><strong>Batch data</strong> (churn prediction, Spotify's weekly playlist): new data arrives every day or week, and predictions are made on a schedule.</li>
+<li><strong>Real-time data</strong> (personalized recommendations, chatbots): predictions are made <em>as the data arrives</em>. Highest business value, hardest to build.</li>
+</ul>
+
+<h2>6.2 From one monolithic pipeline to three pipelines</h2>
+<p><strong>Batch systems can get away with one script.</strong> A single <code>monolithic-pipeline.py</code> creates features, trains the model and saves it to a model registry. In "inference mode" the same script creates features from new data, skips training, downloads the model and writes predictions.</p>
+<p><strong>Real-time systems cannot.</strong> An online model sits behind an API and answers one request at a time. It is <strong>stateless</strong>: the request carries only a few IDs (user, card number), not the user's history. A credit-card fraud model needs "how much did this card spend in the last hour?", and the request doesn't contain that. Computing it from raw data at request time would take far too long.</p>
+<p><strong>The fix: split into three pipelines that communicate through a feature store</strong> (the <strong>FTI architecture</strong>):</p>
+<table>
+<thead><tr><th>Pipeline</th><th>In → out</th><th>Runs</th></tr></thead>
+<tbody>
+<tr><td><strong>Feature pipeline</strong></td><td>raw data → features, written to the feature store</td><td>batch (scheduled) or streaming</td></tr>
+<tr><td><strong>Training pipeline</strong></td><td>features + labels → model, saved to the model registry</td><td>when you retrain; any ML framework, GPUs</td></tr>
+<tr><td><strong>Inference pipeline</strong></td><td>features + model → predictions</td><td>batch, or online behind an API</td></tr>
+</tbody>
+</table>
+<p>The online inference pipeline <strong>reads precomputed features</strong> (history, context) from the feature store, <strong>creates request-time features</strong> from the request itself, and calls the model. The same three-pipeline shape covers all three kinds of system:</p>
+<ul>
+<li><strong>Batch:</strong> features from SQL/Pandas/Polars/PySpark, stored in lakehouse tables, batch inference.</li>
+<li><strong>Real-time:</strong> streaming features (Flink, Spark Streaming, Feldera) written to real-time tables, online model serving.</li>
+<li><strong>Agentic (LLM):</strong> the feature pipeline creates embeddings in a vector index, the training pipeline fine-tunes an LLM, and <strong>the agent is the inference pipeline</strong> (prompt template + memory + tools over MCP, the feature store being one of the tools).</li>
+</ul>
+<p><strong>Exam (Jan Q1):</strong> why are stateless real-time inference pipelines insufficient for personalized systems → <em>they cannot access historical or contextual features at low latency.</em> Not "they can't scale" (stateless services scale easily), and not "they need batch inference".</p>
+
+<h2>6.3 The feature store: write to feature groups, read from feature views</h2>
+<p>A <strong>feature store</strong> is the shared data layer between the three pipelines. In Hopsworks it has two main objects:</p>
+<ul>
+<li><strong>Feature group</strong> = a table of features, keyed by an entity (<code>cc_num</code>, <code>user_id</code>) with an <strong>event time</strong> column. Feature pipelines <strong>write</strong> to feature groups. One <code>insert(df)</code> call writes the DataFrame to both stores.</li>
+<li><strong>Feature view</strong> = the <strong>interface to a model</strong>: it <strong>selects and joins</strong> features from one or more feature groups, names the label, and attaches transformation functions. Training and inference pipelines <strong>read</strong> through the same feature view, so they get exactly the same features.</li>
+</ul>
+<p>Each feature group is stored in up to three places, with one API each:</p>
+<table>
+<thead><tr><th>Store</th><th>Holds</th><th>Used for</th></tr></thead>
+<tbody>
+<tr><td><strong>Offline store</strong> (lakehouse table: Delta Lake, Hudi)</td><td>all historical rows</td><td>creating training data, batch inference</td></tr>
+<tr><td><strong>Online store</strong> (RonDB, a low-latency key-value database)</td><td>the latest value per key</td><td>online inference in milliseconds</td></tr>
+<tr><td><strong>Vector index</strong> (OpenSearch)</td><td>embeddings</td><td>similarity search for RAG</td></tr>
+</tbody>
+</table>
+<p>Hopsworks writes new rows through Kafka to the online and offline stores at the same time, so features are fresh online within seconds. <strong>Other designs (Databricks, Vertex)</strong> write to the lakehouse first and <strong>periodically sync</strong> to the online store, so features reach online serving minutes later: poor <em>feature freshness</em> (6.8).</p>
+<p><strong>Exam (Jan Q2):</strong> the main motivation for a feature store → <em>consistent reuse of features across training and inference pipelines.</em> It doesn't replace data warehouses, and it doesn't tune hyperparameters. <strong>Exam (re-exam Q15):</strong> the role of a feature view → <em>join and select features for training and inference.</em> It doesn't store raw data (feature groups do) and doesn't train models.</p>
+
+<h2>6.4 Feature pipelines: compute features once, reuse them everywhere</h2>
+<p><strong>"Shift left":</strong> do the expensive work early, in the feature pipeline, and store the result. The lecture's example is a windowed aggregation over card transactions:</p>
+<table>
+<thead><tr><th>cc_num</th><th>amount</th><th>time</th><th>sum_trans_last_hour (stored)</th></tr></thead>
+<tbody>
+<tr><td>…4821</td><td>12.40</td><td>09:02</td><td>12.40</td></tr>
+<tr><td>…4821</td><td>89.00</td><td>09:41</td><td>101.40</td></tr>
+<tr><td>…7310</td><td>5.20</td><td>09:44</td><td>5.20</td></tr>
+<tr><td>…4821</td><td>640.00</td><td>09:58</td><td>741.40 (= 12.40 + 89.00 + 640.00)</td></tr>
+</tbody>
+</table>
+<p>Every row is kept with its event time. <strong>Training reads the history; online inference reads the latest value (741.40).</strong> Both see values produced by the same code, so there is <strong>no training/serving skew</strong>.</p>
+<p>Three problems this solves:</p>
+<ol>
+<li><strong>Reuse (DRY).</strong> Without a feature store, the customer-lifetime-value model, the reacquisition-cost model and the churn model each get their own feature pipeline that recomputes the same features. With a feature store, one RFM (recency, frequency, monetary) pipeline writes features that all three models select. A new model usually needs no new pipeline.</li>
+<li><strong>History and context for online models.</strong> The application sends a request with IDs; the feature store <strong>enriches</strong> it with precomputed features before the model predicts.</li>
+<li><strong>Choice of engine.</strong> The right tool depends on data size and freshness: Pandas, then Polars/DuckDB, then Spark or SQL warehouses as data grows (batch); Spark Streaming (micro-batches), then Flink/Beam or Feldera for low-latency streaming. The feature store accepts features from any of them.</li>
+</ol>
+
+<h2>6.5 Training pipelines: feature views and model-specific transformations</h2>
+<p>A training pipeline creates a feature view (select features from feature groups, join them, name the label, attach transformation functions), then asks it for data: <code>fv.train_test_split(test_size=0.2)</code> returns <strong>point-in-time correct</strong> training data (6.6), already split.</p>
+<p><strong>"Shift right":</strong> some transformations are not stored. The feature view applies them <strong>on read</strong>, the same way for training and for inference. Inside a feature view, SQL comes first (projection, filter, aggregate, joins, point-in-time joins), then Python transformations such as <code>min_max_scaler</code>, <code>standard_scaler</code> or <code>label_encoder</code>.</p>
+<p>These Python transformations are <strong>fitted on the training data</strong>: the scaler stores the training set's min/max or mean/std. That's why they belong to the model, not to the stored feature: two models that read the same <code>spend_90d</code> column can use different scalers (one LTV model with min-max scaling, version 2 with standard scaling). A model is trained on one feature view version and served with exactly the same fitted transformations.</p>
+<p><strong>Transformation DAG:</strong> transformation functions can depend on each other. Hopsworks reads the dependency graph from the <em>parameter names</em> (as in Apache Hamilton): if <code>B(A)</code> takes <code>A</code> as input, <code>A</code> runs first. You pass each function once; the order follows from the names.</p>
+
+<h2>6.6 Point-in-time correct training data (no leakage)</h2>
+<p>Feature values change over time: a customer's credit rating is updated, the transaction count of the last hour changes every minute. Each training example has a label with a time (this transaction, at 09:58, was fraud). When you join features onto that example, which value of each feature do you take?</p>
+<ul>
+<li><strong>A value from after the label's time → data leakage.</strong> The model learns from the future. It looks great offline and fails in production, where the future isn't available.</li>
+<li><strong>An older value than necessary → stale features.</strong> The model learns from information that is out of date compared with what serving will see.</li>
+<li><strong>Correct:</strong> for each feature, the <strong>latest value at or before the label's event time</strong>. That's a <strong>point-in-time (temporal, "as of") join</strong>, and the feature store does it for you when it creates training data from mutable feature tables.</li>
+</ul>
+<div data-widget="pit"></div>
+<p><strong>Why event time and not processing time (Jan Q12):</strong> events can arrive late or out of order (a phone that was offline uploads its clicks an hour later). Windows and point-in-time joins must use <strong>when the event happened</strong>, not when the pipeline saw it, or late events land in the wrong window. Answer: <em>event time allows correct handling of late and out-of-order events.</em></p>
+
+<h2>6.7 Reproducible training data with time travel</h2>
+<p>Suppose you created training dataset v1 on day 9 and need to re-create it exactly later (to debug or compare models). Using event time alone is not enough: <strong>late-arriving data</strong> that came in after day 9 but carries event times on days 4–9 would now be included, so you'd get a different dataset.</p>
+<p>The lakehouse table records <strong>every write as a commit</strong> (ingestion time). <strong>Time travel</strong> reads the table <em>as of</em> a past commit: "read as of commit 9" returns exactly the rows that existed when v1 was created.</p>
+<p><strong>Exam (re-exam Q14):</strong> why time travel matters → <em>reproducibility of training data.</em> Not speed, not storage.</p>
+<p><strong>Don't mix these up:</strong> <em>event time</em> decides <strong>which value is correct</strong> for a training example (6.6). <em>Ingestion time</em> (commits) decides <strong>what data existed</strong> when a dataset was made, which is what reproducibility needs.</p>
+
+<h2>6.8 Inference pipelines, freshness and on-demand features</h2>
+<p>The inference pipeline reads the <strong>same feature view</strong> as training, plus the model from the registry:</p>
+<ul>
+<li><strong>Batch:</strong> <code>fv.get_batch_data(start_time=yesterday)</code> reads many rows from the offline store, then <code>model.predict(df)</code>.</li>
+<li><strong>Online:</strong> <code>fv.get_feature_vector(serving_keys={"cc_num": 1234})</code> reads <strong>one row</strong> from the online store by its key, then the model predicts.</li>
+</ul>
+<p><strong>Feature freshness</strong> = the time from a <strong>data event</strong> (a click, a payment) until a prediction that uses it reaches the client. TikTok's is about 1–2 seconds, which the lecture calls their main competitive advantage: your next video already reflects what you just watched.</p>
+<p><strong>On-demand features</strong> are computed in the online inference pipeline from the <strong>request's own parameters</strong> (for example the distance between the user's current location and the merchant). They can't be precomputed because the input only exists at request time. Write such a transformation once as a <strong>feature function</strong> and call it from the inference pipeline <em>and</em> the feature/training pipeline when creating historical data: the same code everywhere means no skew.</p>
+<p><strong>Exam (re-exam Q16):</strong> precomputed vs on-demand → <em>storage vs latency.</em> Precomputed features cost storage (every value for every key) but are a fast lookup. On-demand features take no storage but add computation time to every request.</p>
+<p><strong>Monitoring:</strong> model quality in production can drop without warning. Log the features (encoded and unencoded) and the predictions, then monitor them: Hopsworks compares a statistic of a recent <em>detection window</em> (for example the last day's mean) with a <em>reference window</em> (for example the training data's mean) and alerts if it moves past a threshold. That's how you detect <strong>feature drift</strong>.</p>
+
+<h2>6.9 Agents are inference pipelines too</h2>
+<ul>
+<li><strong>Embeddings in a feature group:</strong> a sentence-transformer model turns each document into a vector (384 numbers for all-MiniLM-L6-v2). The feature group gets an <strong>embedding index</strong>, and <code>find_neighbors(query_embedding, k=5)</code> does similarity search. The query must be embedded <strong>with the same model</strong> as the documents.</li>
+<li><strong>The agent</strong> receives a query with IDs (user, session, product), uses a prompt template, and calls tools over <strong>MCP</strong> (Model Context Protocol): <strong>RAG</strong> over the vector index, web search or external APIs, and the feature store for <strong>context and history by ID</strong>. Streaming and batch pipelines keep that data fresh. The agent's <strong>traces</strong> (every LLM call, RAG lookup and response) are logged.</li>
+<li><strong>Improve an agent like any ML system: from its logs, with measurements.</strong> The loop: <em>log</em> traces → <em>analyze</em> them (error analysis: group the failures into categories, add scores and user feedback) → <em>improve</em> prompts, models or tools → measure with <strong>evals</strong>.</li>
+<li><strong>Evals</strong> are a table of test tasks with expected responses. After each change you re-run them and score the traces. For <strong>objective tasks</strong>, check the output directly (was the feature group created with 891 rows?). For <strong>subjective tasks</strong>, use <strong>LLM-as-a-judge</strong>. The question each time: did the change improve the eval score?</li>
+</ul>
+
+<h2>6.10 A taxonomy of data transformations</h2>
+<p>Where a transformation runs depends on what it needs:</p>
+<table>
+<thead><tr><th>Type</th><th>What it needs</th><th>Examples</th><th>Where it runs</th><th>Produces</th></tr></thead>
+<tbody>
+<tr><td><strong>Model-independent (MIT)</strong></td><td>only raw data</td><td>aggregations, windowed counts, RFM, joins, filtering, embeddings</td><td>feature pipeline</td><td>reusable features, stored</td></tr>
+<tr><td><strong>Model-dependent (MDT)</strong></td><td>statistics of <em>this model's</em> training data</td><td>scaling/normalization, encoding, imputation, binning</td><td>feature view, on read: training <em>and</em> inference</td><td>model-specific features</td></tr>
+<tr><td><strong>On-demand (ODT)</strong></td><td>data only available in the request</td><td>distance to the merchant, values from request parameters</td><td>online inference pipeline (and backfilled for training)</td><td>on-demand features</td></tr>
+</tbody>
+</table>
+<p>Online, the order is: on-demand transformations on the request, then model-dependent transformations, then the model.</p>
+<p><strong>Properties you want from every transformation:</strong> modular (small named units), composable, deterministic (same inputs → same outputs), idempotent (safe to retry), scalable, fitted on training data only, <strong>no skew</strong> (the same code offline and online), and <strong>testable</strong>. This connects to <strong>re-exam Q18</strong>: feature unit tests require <em>independent, testable feature functions</em>, which is exactly why features are written as small functions rather than buried in one big script.</p>
+<div data-widget="txtax"></div>
+
+<h2>6.11 MLOps principles</h2>
+<ul>
+<li><strong>AI products evolve:</strong> the input data changes over time, and so does the thing you're predicting. So features and models must be <strong>versioned</strong>, <strong>tested automatically in CI/CD</strong>, and <strong>monitored in production</strong>.</li>
+<li><strong>Feature and model versions are coupled.</strong> If model <code>air_quality_v2</code> reads feature group <code>air_quality_v2</code> and you roll back to model v1, model v1 must read the <strong>v1 features</strong> again. <strong>Versioning models alone is not enough</strong> for safe upgrade and rollback.</li>
+<li><strong>Testing across the system:</strong> unit tests for transformation functions; <strong>data validation</strong> on every write to the feature store (Great Expectations-style expectation suites: schema, ranges, nulls); model validation tests before deployment; A/B tests; evals for LLMs; logging of features and predictions; feature and model monitoring.</li>
+</ul>
+<p><strong>The 12 fallacies of MLOps</strong> (each one is something the lecture argues is false):</p>
+<table>
+<thead><tr><th>Fallacy</th><th>Why it's wrong</th></tr></thead>
+<tbody>
+<tr><td>Data is static</td><td>real systems run on batch and real-time data that keeps changing</td></tr>
+<tr><td>Do it all in one ML pipeline</td><td>real-time systems need separate feature, training and inference pipelines</td></tr>
+<tr><td>You need an ML orchestrator</td><td>pipelines communicate through the feature store and model registry</td></tr>
+<tr><td>All data transformations are equal</td><td>MIT, MDT and ODT run in different places (6.10)</td></tr>
+<tr><td>No need for a feature store</td><td>reuse, history/context online, point-in-time correctness</td></tr>
+<tr><td>Experiment tracking is needed for MLOps</td><td>it helps during development, but operating a system needs versioned features, a model registry and monitoring</td></tr>
+<tr><td>MLOps is just DevOps for ML</td><td>you also have to version and test <em>data</em></td></tr>
+<tr><td>Versioning models is enough</td><td>features must be versioned with them (rollback example)</td></tr>
+<tr><td>No need for data versioning</td><td>time travel is how you reproduce training data</td></tr>
+<tr><td>The model signature is the API</td><td>the API is the feature view: the request carries IDs, not features</td></tr>
+<tr><td>Prediction latency = model latency</td><td>it includes feature lookup and on-demand transformations</td></tr>
+<tr><td>LLMOps is not MLOps</td><td>agents are inference pipelines with the same pipelines, logs and evals</td></tr>
+</tbody>
+</table>
+
+<h2>6.12 Summary</h2>
+<table>
+<thead><tr><th>Concept</th><th>One-line meaning</th><th>Why it exists</th></tr></thead>
+<tbody>
+<tr><td>FTI pipelines</td><td>feature, training and inference pipelines</td><td>an online model is stateless; precompute features it can look up</td></tr>
+<tr><td>Feature group</td><td>table of features keyed by entity, with event time</td><td>write once, reuse across models</td></tr>
+<tr><td>Feature view</td><td>selects/joins features + label + transformations</td><td>the same input for training and inference (no skew)</td></tr>
+<tr><td>Online / offline store</td><td>latest value per key / full history</td><td>low-latency serving / training data</td></tr>
+<tr><td>Point-in-time join</td><td>latest feature value ≤ the label's event time</td><td>no leakage, no unnecessary staleness</td></tr>
+<tr><td>Event time</td><td>when the event happened</td><td>late and out-of-order events land in the right window</td></tr>
+<tr><td>Time travel</td><td>read a table as of an old commit</td><td>reproducible training data</td></tr>
+<tr><td>Feature freshness</td><td>event → prediction at the client</td><td>real-time value (TikTok: 1–2 s)</td></tr>
+<tr><td>MIT / MDT / ODT</td><td>raw-data / fitted-on-training / request-time transformations</td><td>decides where the code runs</td></tr>
+<tr><td>Precomputed vs on-demand</td><td>stored lookup vs computed per request</td><td>storage vs latency</td></tr>
+<tr><td>Evals + error analysis</td><td>logged traces → failure categories → test set</td><td>improve agents with measurements</td></tr>
+</tbody>
+</table>
+<hr />
+<h1>LECTURE 7: Understanding LLMs</h1>
+<p>The path of this lecture: count-based language models → neural language models → RNNs → why RNNs led to attention → self-attention and the Transformer encoder and decoder. Four past-exam questions come from here (Jan Q10, Jan Q11, re-exam Q12, re-exam Q13), and all of them are "why did we move from X to Y".</p>
+
+<h2>7.1 Language modeling: predict the next word</h2>
+<p>A <strong>language model</strong> predicts what word comes next. Given the words so far x⁽¹⁾, …, x⁽ᵗ⁾, it outputs a <strong>probability distribution over the whole vocabulary</strong> V for the next word:</p>
+<p><strong>p(x⁽ᵗ⁺¹⁾ = wⱼ | x⁽ᵗ⁾, …, x⁽¹⁾)</strong> for every word wⱼ in V</p>
+<p>"the students opened their ___": books, laptops, exams, minds… each gets a probability, and they sum to 1. An LLM is exactly this, repeated: pick a next token, append it, predict again.</p>
+
+<h2>7.2 n-gram language models and their two problems</h2>
+<p>An <strong>n-gram</strong> is a chunk of n consecutive words: unigrams ("the"), bigrams ("the students"), trigrams ("the students opened"), 4-grams ("the students opened their").</p>
+<p>A <strong>4-gram model</strong> assumes the next word depends <strong>only on the previous 3 words</strong>, and estimates probabilities by counting in a corpus:</p>
+<ul>
+<li>"students opened their" occurred 1,000 times</li>
+<li>"students opened their books" occurred 400 times → p(books | students opened their) = 400/1000 = <strong>0.4</strong></li>
+<li>"students opened their exams" occurred 100 times → p(exams | …) = <strong>0.1</strong></li>
+</ul>
+<p>Note what's thrown away: if the sentence began "the proctor started the clock, the students opened their ___", "exams" should win, but a 4-gram model never sees "proctor".</p>
+<p><strong>Problem 1: sparsity.</strong> If "students opened their laptops" never appeared in the corpus, its probability is <strong>0</strong>, even though it's a perfectly good sentence. If "students opened their" itself never appeared, you can't compute <em>any</em> probability (division by zero). <strong>Larger n makes sparsity worse</strong>, because longer word sequences are rarer.</p>
+<p><strong>Problem 2: storage.</strong> You have to store a count for every n-gram seen. The number of possible n-grams grows like |V|ⁿ, so model size is <strong>O(exp(n))</strong>. Larger n makes it explode.</p>
+<p>So n-gram models are stuck: a short context gives bad predictions, a long context is sparse and huge.</p>
+
+<h2>7.3 A fixed-window neural language model</h2>
+<p>Replace the counting table with a neural network:</p>
+<ul>
+<li>Input: the previous words, here a fixed window of 4: x⁽¹⁾…x⁽⁴⁾.</li>
+<li>Each word becomes a vector. The slides start from <strong>one-hot encoding</strong> (a vector of vocabulary size, all zeros except a 1 at the word's index); multiplying by an embedding matrix gives e⁽ᵗ⁾ = Eᵀx⁽ᵗ⁾.</li>
+<li>Hidden layer: h = f(Wᵀe), with e the concatenated word vectors.</li>
+<li>Output: ŷ = <strong>softmax</strong>(Vᵀh), a probability for every word in the vocabulary (softmax regression from 2.10, with a hidden layer in front).</li>
+</ul>
+<p><strong>What it fixes:</strong> <strong>no sparsity problem</strong> (the network produces a non-zero probability for every word, even for unseen combinations) and the <strong>model size is O(n), not O(exp(n))</strong> (the weights grow with the window length, not with the number of possible n-grams).</p>
+<p><strong>What's still wrong:</strong> the window is <strong>fixed</strong> (4 words here, which is small), and enlarging it enlarges W. Each position also gets its own weights, so what is learned about a word in position 1 doesn't transfer to position 3. We need an architecture that can process <strong>input of any length</strong>.</p>
+
+<h2>7.4 Recurrent neural networks (RNNs)</h2>
+<p>Until now, every network treated its inputs as independent of each other. For text and time series that's a bad idea: the meaning of a word depends on the words before it. An <strong>RNN</strong> processes a sequence <strong>one step at a time</strong> and carries a <strong>hidden state</strong> h⁽ᵗ⁾, a running summary of everything seen so far.</p>
+<p>A recurrent neuron has <strong>connections pointing backward</strong> (its output feeds back into itself at the next step) and <strong>three sets of weights</strong>, u, w and v:</p>
+<ul>
+<li><strong>h⁽ᵗ⁾ = f(uᵀx⁽ᵗ⁾ + w·h⁽ᵗ⁻¹⁾)</strong>: the new state mixes the current input (via u) with the previous state (via w); f is tanh or ReLU.</li>
+<li><strong>ŷ⁽ᵗ⁾ = g(v·h⁽ᵗ⁾)</strong>: the output at step t, with g = softmax for next-word prediction.</li>
+<li><strong>cost = cross-entropy(y⁽ᵗ⁾, ŷ⁽ᵗ⁾)</strong> at each step, where y⁽ᵗ⁾ is the correct next word; the total loss sums over all steps.</li>
+</ul>
+<p><strong>Unfolding</strong> draws the network against the time axis: a 3-word sentence becomes a 3-layer network in which <strong>every layer uses the same u, w, v</strong>. That weight sharing across time is to sequences what weight sharing across positions is to CNNs (5.3), and it's why an RNN handles any length with a fixed number of weights. Training is ordinary backpropagation through the unfolded network ("backpropagation through time").</p>
+<p><strong>Deep RNN:</strong> stack several recurrent layers; each layer's sequence of hidden states is the input sequence of the next.</p>
+<p><strong>The RNN language model:</strong> feed one word per step; at each step the softmax output predicts the next word. The context is now the whole past, not a fixed window.</p>
+
+<h2>7.5 RNN design patterns</h2>
+<table>
+<thead><tr><th>Pattern</th><th>Input → output</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td><strong>Sequence-to-vector</strong></td><td>read a whole sequence, keep only the last output</td><td>sentiment of a review</td></tr>
+<tr><td><strong>Vector-to-sequence</strong></td><td>one input at the first step, then generate a sequence</td><td>caption for an image</td></tr>
+<tr><td><strong>Sequence-to-sequence</strong></td><td>an output at every step</td><td>predict the next value of a time series at every step</td></tr>
+<tr><td><strong>Encoder–decoder</strong></td><td>a seq-to-vector encoder, then a vec-to-seq decoder</td><td>translation: read the whole sentence, then write the translation</td></tr>
+</tbody>
+</table>
+<p>The encoder–decoder is the important one: the encoder squeezes the entire input sentence into <strong>one vector</strong> (its last hidden state), and the decoder must generate the whole translation from that single vector.</p>
+
+<h2>7.6 Why RNNs led to attention and Transformers</h2>
+<ol>
+<li><strong>Long-range dependencies.</strong> The whole past is squeezed into one fixed-size hidden state that is overwritten at every step, so information from early words fades (and the gradients that would teach the network to keep it vanish over many steps, as in 4.2). An encoder–decoder has to fit a whole sentence into one vector. <strong>Attention</strong> lets each step look directly at <em>any</em> earlier state instead of only the last one.</li>
+<li><strong>No parallelism.</strong> h⁽ᵗ⁾ needs h⁽ᵗ⁻¹⁾, which needs h⁽ᵗ⁻²⁾… The steps must be computed one after another, so a GPU can't process the positions of a sentence in parallel. Training on huge corpora is slow.</li>
+</ol>
+<p>The Transformer's idea: <strong>if attention already gives access to every state, drop the recurrence entirely.</strong> All positions are processed at once, and each one gathers what it needs from all the others.</p>
+<p><strong>Exam (Jan Q10):</strong> the limitation of RNNs that motivated attention → <em>difficulty accessing distant past states.</em> <strong>Exam (re-exam Q12):</strong> the computational limitation that Transformers address → <em>sequential computation prevents parallelization.</em> Keep the two apart: attention fixes <em>distance</em>; dropping recurrence fixes <em>parallelism</em>.</p>
+
+<h2>7.7 Self-attention: context-aware word representations</h2>
+<p>A word embedding is <strong>context-free</strong>: "bank" has the same vector in "river bank" and "bank account". Self-attention builds a <strong>contextualized representation</strong> of each word. For every word in the sentence:</p>
+<ol>
+<li>compare it with all the words in the sentence (including itself),</li>
+<li>compute how relevant each one is,</li>
+<li>turn those relevances into attention weights,</li>
+<li>combine the information of the words, weighted by relevance,</li>
+<li>use the result as the word's new, context-aware representation.</li>
+</ol>
+<p>The classic example: in "The animal didn't cross the street because <strong>it</strong> was too tired", self-attention lets the representation of "it" draw mostly from "animal". Change "tired" to "wide" and "it" should draw from "street".</p>
+
+<h2>7.8 Self-attention step by step: Q, K, V</h2>
+<p>The slides use the encoder example "<strong>I am good</strong>". Stack the three word embeddings (with positional encoding added, 7.10) as the rows of an input matrix <strong>X</strong>. Three learned weight matrices W<sup>Q</sup>, W<sup>K</sup>, W<sup>V</sup> turn X into:</p>
+<ul>
+<li><strong>Query Q = XW<sup>Q</sup></strong>: what each word is looking for.</li>
+<li><strong>Key K = XW<sup>K</sup></strong>: what each word offers to be matched against.</li>
+<li><strong>Value V = XW<sup>V</sup></strong>: the information each word passes on if it is attended to.</li>
+</ul>
+<p>Think of a library search: your query is compared with every book's key (its catalogue entry), and you take home a mix of the books' contents (values), mostly from the best matches.</p>
+<p><strong>Step 1: scores = QKᵀ.</strong> Row i holds the dot products of word i's query with every word's key. A dot product measures <strong>similarity</strong>: large when the two vectors point the same way.</p>
+<p><strong>Step 2: divide by √d<sub>k</sub></strong>, the square root of the key dimension (in the example d<sub>k</sub> = 64, so divide by 8). Dot products of long vectors are large; large inputs push softmax to put almost all weight on one word, where its gradients are nearly zero. Scaling keeps the scores in a range where <strong>gradients stay stable</strong>.</p>
+<p><strong>Step 3: softmax each row.</strong> Every score becomes a weight between 0 and 1, and each row sums to 1.</p>
+<p><strong>Step 4: Z = weights × V.</strong> Each word's output is the <strong>weighted sum of all value vectors</strong>. For "I": z<sub>I</sub> = w<sub>I,I</sub>·v<sub>I</sub> + w<sub>I,am</sub>·v<sub>am</sub> + w<sub>I,good</sub>·v<sub>good</sub>.</p>
+<p><strong>The whole thing in one formula (memorize):</strong></p>
+<p><strong>Attention(Q, K, V) = softmax(QKᵀ / √d<sub>k</sub>) · V</strong></p>
+<p>Every row is computed with matrix products, so all words are handled at the same time: that's the parallelism RNNs lacked.</p>
+<div data-widget="attn"></div>
+
+<h2>7.9 Multi-head attention, and self- vs encoder–decoder attention</h2>
+<p><strong>Multi-head attention</strong> runs several attention computations ("heads") in parallel, each with its <strong>own</strong> W<sup>Q</sup>, W<sup>K</sup>, W<sup>V</sup>. The outputs are concatenated and multiplied by one more weight matrix. One head can learn to link pronouns to nouns, another verbs to their objects, another neighbouring words. A single head has to average all of that into one set of weights.</p>
+<p><strong>Exam (re-exam Q13):</strong> why multiple heads → <em>capture different types of relationships simultaneously.</em> Not "reduce parameters" (more heads, more matrices), not "increase sequence length".</p>
+<p><strong>Self-attention vs encoder–decoder attention:</strong></p>
+<ul>
+<li>In <strong>self-attention</strong>, Q, K and V all come from the <strong>same sequence</strong> (the encoder's input sentence, or the decoder's output so far).</li>
+<li>In <strong>encoder–decoder attention</strong> (in the decoder), the <strong>queries come from the decoder</strong> and the <strong>keys and values come from the encoder's output</strong>. That's how each word being generated in French looks at the relevant words of the English sentence.</li>
+</ul>
+<p><strong>Exam (Jan Q11):</strong> what makes self-attention different → <em>queries, keys, and values come from the same input sequence.</em> Both kinds use softmax, both use embeddings, and both parallelize.</p>
+
+<h2>7.10 The rest of the encoder: positional encoding and the feedforward network</h2>
+<p><strong>Positional encoding.</strong> An RNN reads word by word, so word order is built in. A Transformer reads all words in parallel, and self-attention by itself treats the input as a <strong>set</strong>: "dog bites man" and "man bites dog" would give the same representations. So before X enters the network, a <strong>positional encoding</strong> vector (one per position) is <strong>added</strong> to each word embedding, telling the model where each word is.</p>
+<p><strong>Feedforward network.</strong> After attention, each position goes through the same small network: <strong>two dense layers with a ReLU</strong> in between. Attention <em>mixes</em> information across words; the feedforward network <strong>transforms each word's mixed representation non-linearly</strong> (3.5: without the non-linearity, stacked layers collapse into one linear map).</p>
+<p><strong>One encoder block</strong> = multi-head self-attention → add &amp; normalize → feedforward → add &amp; normalize. The "add" is a residual connection (the block's input is added to its output) and "normalize" is layer normalization; both keep training of deep stacks stable, like the fixes in 4.2. The Transformer stacks several identical encoder blocks.</p>
+
+<h2>7.11 The decoder: generating one word at a time</h2>
+<p>The slides translate "I am good" into "Je vais bien". The encoder reads the English sentence once. The decoder then generates the French sentence <strong>one token per time step</strong>:</p>
+<table>
+<thead><tr><th>Step</th><th>Decoder input</th><th>Output</th></tr></thead>
+<tbody>
+<tr><td>t = 1</td><td>&lt;sos&gt; (start of sentence)</td><td>Je</td></tr>
+<tr><td>t = 2</td><td>&lt;sos&gt; Je</td><td>vais</td></tr>
+<tr><td>t = 3</td><td>&lt;sos&gt; Je vais</td><td>bien</td></tr>
+<tr><td>t = 4</td><td>&lt;sos&gt; Je vais bien</td><td>&lt;eos&gt; → stop</td></tr>
+</tbody>
+</table>
+<p>At each step the decoder takes everything it has generated so far, and generation stops when it produces the <strong>&lt;eos&gt;</strong> (end of sentence) token. That's why it's called <strong>autoregressive</strong>.</p>
+<p>The decoder input is treated like the encoder's: <strong>embedding + positional encoding</strong>. Each decoder block has three parts:</p>
+<ol>
+<li><strong>Masked multi-head self-attention</strong> over the tokens generated so far. At test time the decoder only has the words generated up to the previous step. During training the whole target sentence is fed in at once (for parallelism), so a <strong>mask</strong> blocks each position from attending to later positions. Otherwise the model could "see" the word it's supposed to predict.</li>
+<li><strong>Encoder–decoder attention</strong>: queries from the decoder, keys and values from the encoder output (7.9).</li>
+<li><strong>Feedforward network</strong>, with add &amp; normalize after each part.</li>
+</ol>
+<p>Finally a linear layer + <strong>softmax</strong> over the vocabulary gives the next-token distribution, which is the language model of 7.1 again.</p>
+<p><strong>Encoder-only, decoder-only.</strong> BERT keeps only the encoder (good at understanding text; the representation models of Lecture 8). GPT-style LLMs keep only the decoder with masked self-attention (they generate text; the generative models of Lecture 8).</p>
+
+<h2>7.12 Summary</h2>
+<table>
+<thead><tr><th>Model / idea</th><th>What it does</th><th>Problem it fixes</th><th>Problem it leaves</th></tr></thead>
+<tbody>
+<tr><td>n-gram LM</td><td>counts of the last n−1 words</td><td>—</td><td>sparsity (zero probabilities), O(exp(n)) storage</td></tr>
+<tr><td>Fixed-window neural LM</td><td>MLP over a fixed window + softmax</td><td>sparsity; size O(n)</td><td>fixed, small window</td></tr>
+<tr><td>RNN</td><td>hidden state updated at each step, shared weights u, w, v</td><td>any input length</td><td>distant information fades; no parallelism</td></tr>
+<tr><td>Attention</td><td>each step looks directly at all states</td><td>long-range dependencies</td><td>(with an RNN) still sequential</td></tr>
+<tr><td>Transformer</td><td>self-attention + FFN, no recurrence</td><td>parallel training</td><td>word order must be added: positional encoding</td></tr>
+<tr><td>√d<sub>k</sub> scaling</td><td>divide scores before softmax</td><td>softmax saturation, unstable gradients</td><td></td></tr>
+<tr><td>Multi-head</td><td>several attentions in parallel</td><td>different relationships at once</td><td></td></tr>
+<tr><td>Masking</td><td>block attention to future tokens</td><td>no cheating when training the decoder in parallel</td><td></td></tr>
+</tbody>
+</table>
+<hr />
+<h1>LECTURE 8: Using LLMs</h1>
+<p>Lecture 7 explained how an LLM works inside. This one is about <strong>using pretrained models</strong> without training them from scratch: classifying text with representation and generative models, controlling how a model picks tokens, prompt engineering, reasoning prompts, and making the output reliable. It's the background for the LLM lab. Most examples come from <em>Hands-On Large Language Models</em> (O'Reilly, 2024).</p>
+
+<h2>8.1 Text classification with pretrained models</h2>
+<p><strong>Text classification</strong> = assigning a label to a text (spam/not spam, topic, sentiment). Pretrained models have already learned language from huge corpora, so they can classify text <strong>without being trained from scratch</strong>. Two families:</p>
+<table>
+<thead><tr><th>Family</th><th>Typical model</th><th>How it classifies</th></tr></thead>
+<tbody>
+<tr><td><strong>Representation models</strong> (encoder-only, like BERT)</td><td>a <strong>task-specific</strong> model, or an <strong>embedding model</strong></td><td>outputs class scores directly, or a vector you feed to a classifier</td></tr>
+<tr><td><strong>Generative models</strong> (decoder-only, like GPT)</td><td>an instruction-following LLM</td><td>you <em>ask</em> it in a prompt, and it writes the label as text</td></tr>
+</tbody>
+</table>
+<p><strong>The running case study:</strong> sentiment of movie reviews, the <strong>Rotten Tomatoes</strong> dataset on Hugging Face (<code>load_dataset("cornell-movie-review-data/rotten_tomatoes")</code>). 10,662 reviews, <strong>5,331 positive (label 1) and 5,331 negative (label 0)</strong>, so a balanced <strong>binary classification</strong> problem. The test split has 1,066 reviews.</p>
+
+<h2>8.2 Option 1: a task-specific model</h2>
+<p>A <strong>task-specific model</strong> is a representation model (such as BERT or RoBERTa) that someone has already fine-tuned for exactly your kind of task. The Hugging Face Hub has over 60,000 text-classification models, so first look for one.</p>
+<ul>
+<li>The lecture uses <code>cardiffnlp/twitter-roberta-base-sentiment-latest</code>, a RoBERTa fine-tuned for sentiment on tweets. The <strong>model weights and the tokenizer</strong> live in the same Hub repository.</li>
+<li>The <strong>tokenizer</strong> splits the text into the tokens the model was trained on and maps them to IDs. Always use the model's own tokenizer.</li>
+<li><code>pipeline(model=…, tokenizer=…)</code> wraps tokenizer + model + post-processing. For each review it returns a score per label.</li>
+<li>That model has <strong>three</strong> labels (negative, neutral, positive), but the dataset has two. The code keeps only the negative and positive scores and takes the <strong>argmax</strong> of the two: 0 = negative, 1 = positive.</li>
+</ul>
+<p><strong>Result: accuracy 0.80, F1 0.80</strong> on the test set, without any training. Reading the report: negative reviews have precision 0.76 and recall 0.88, positive reviews precision 0.86 and recall 0.72. The model calls too many reviews negative: it catches 88% of the negative ones but misses 28% of the positive ones. Not surprising for a model trained on tweets, not film reviews: this is the cost of using a model from a <em>different domain</em>.</p>
+<p><strong>Precision vs recall in one line:</strong> precision = of the reviews I <em>called</em> positive, how many were positive; recall = of the reviews that <em>were</em> positive, how many did I find.</p>
+
+<h2>8.3 Option 2: an embedding model + your own classifier</h2>
+<p>What if no model was fine-tuned for your task? <strong>Do part of the training yourself, in two steps:</strong></p>
+<ol>
+<li>A pretrained <strong>embedding model</strong> (the lecture uses <code>sentence-transformers/all-mpnet-base-v2</code>) turns each review into a fixed-length vector that captures its meaning. The embedding model is <strong>frozen</strong>: you only use it to produce features.</li>
+<li>Train a small, ordinary classifier on those vectors: here a <strong>logistic regression</strong> (2.8) on the training embeddings, then predict the test embeddings.</li>
+</ol>
+<p><strong>Why this works well:</strong> the expensive part (understanding language) is already done by the embedding model, so training is fast and cheap, runs on a CPU, and needs only a modest number of labelled examples. The same embeddings can be reused for other tasks, such as clustering or semantic search (the vector index of 6.9). There are more than 8,000 embedding models on the Hub.</p>
+<p>Lecture 6 called this a <em>model-independent transformation</em>: text → embedding is a reusable feature, and the logistic regression is the model trained on it.</p>
+
+<h2>8.4 Option 3: a generative model with a prompt</h2>
+<p>A generative model takes text in and generates text out. To make it classify, you give it the task as an <strong>instruction</strong> in the prompt:</p>
+<p><em>Predict whether the following document is a positive or negative movie review: [DOCUMENT]. If it is positive return 1 and if it is negative return 0. Do not give any other answers.</em></p>
+<p>A prompt <strong>template</strong> has a placeholder (<code>[DOCUMENT]</code>) that is replaced by each review. No training at all.</p>
+<p><strong>Chat messages have roles</strong>, which tell the model who a message comes from and how to treat it:</p>
+<ul>
+<li><strong>system</strong>: how the model should behave ("You are a helpful assistant.").</li>
+<li><strong>user</strong>: what the user asks.</li>
+<li><strong>assistant</strong>: what the model has already answered. You can also write assistant messages yourself, to show example answers (8.7).</li>
+</ul>
+<p><strong>Comparing the three options:</strong> task-specific is the easiest if a good one exists for your domain; embeddings + classifier needs some labels but is cheap and adaptable; generative needs no labels or training, but each prediction is slower and costlier, and the output must be checked (8.10).</p>
+
+<h2>8.5 Controlling the output: greedy decoding, temperature, top-k, top-p</h2>
+<p>Each time an LLM generates a token, it computes a <strong>probability for every token</strong> in the vocabulary (7.1). How it then picks one is up to you:</p>
+<ul>
+<li><strong><code>do_sample=False</code> (greedy):</strong> always take the single most probable token. Consistent output, but it can be repetitive and dull.</li>
+<li><strong>temperature</strong> reshapes the distribution before sampling: each score is divided by T before the softmax. <strong>T → 0</strong>: the top token takes all the probability, so you get the same response every time. <strong>Higher T</strong> flattens the distribution, so less probable tokens get picked more often. T = 0.8 gives more diverse text than T = 0.2.</li>
+<li><strong>top_k</strong> keeps only the <strong>k most probable tokens</strong> and samples among them (top_k = 100 → the 100 best). A fixed number, whatever their probabilities.</li>
+<li><strong>top_p</strong> (nucleus sampling) keeps the <strong>smallest set of most probable tokens whose cumulative probability reaches p</strong>. top_p = 0.1 → only the few tokens that make up the top 10% of probability; <strong>top_p = 1 → all tokens</strong>. Unlike top_k, the number of candidates adapts: few when the model is confident, many when it isn't.</li>
+</ul>
+<p><strong>When to use what:</strong> low temperature for classification, extraction, code and facts (you want the same right answer every time); higher temperature or top_p for creative writing and brainstorming (the lecture's "funny joke about chickens"), and for self-consistency (8.9).</p>
+<div data-widget="sampling"></div>
+
+<h2>8.6 Prompt engineering: templates and the ingredients of a prompt</h2>
+<p><strong>Prompt engineering</strong> = designing prompts so the model's output is better. Two things to know first:</p>
+<ol>
+<li><strong>The model only continues text.</strong> Given a prompt, it predicts the words that are likely to follow. A bare prompt like "The sky is" gets a continuation, not necessarily an answer to your task. So give it a specific question or task.</li>
+<li><strong>Messages become a chat template.</strong> Under the hood, <code>pipeline</code> converts the list of messages into the exact text format the model was fine-tuned on, with special tokens. For Phi-3-mini: <code>&lt;|user|&gt;</code>Create a funny joke about chickens.<code>&lt;|end|&gt;</code>… You can see it with <code>tokenizer.apply_chat_template(messages, tokenize=False)</code>. Each model family has its own template, which is why you use the model's own tokenizer.</li>
+</ol>
+<p><strong>Instruction-based prompting</strong> covers many tasks (classification, search, summarization, code generation, named-entity recognition…), and each needs its own way of asking. A complex prompt can be built from <strong>modular components</strong>:</p>
+<table>
+<thead><tr><th>Component</th><th>Question it answers</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td><strong>Persona</strong></td><td>what role should the LLM take on?</td><td>"You are an expert in LLMs."</td></tr>
+<tr><td><strong>Instruction</strong></td><td>what is the task?</td><td>"Summarize the key findings of the paper."</td></tr>
+<tr><td><strong>Context</strong></td><td>what extra information describes the problem?</td><td>"…to help researchers grasp the most vital points quickly."</td></tr>
+<tr><td><strong>Format</strong></td><td>what should the output look like?</td><td>"Bullet points for the method, then one paragraph of results."</td></tr>
+<tr><td><strong>Audience</strong></td><td>who is it for?</td><td>"Busy researchers."</td></tr>
+<tr><td><strong>Tone</strong></td><td>what voice?</td><td>"Professional and clear."</td></tr>
+<tr><td><strong>Data</strong></td><td>what is the input itself?</td><td>the text to summarize</td></tr>
+</tbody>
+</table>
+<p>Because the parts are separate strings concatenated into one prompt, you can add or remove one at a time and see its effect: an experiment, like changing one hyperparameter.</p>
+
+<h2>8.7 In-context learning: give examples in the prompt</h2>
+<p>Instead of describing the task, <strong>show it</strong>. Examples in the prompt "teach" the model the task for this one conversation, without changing any weights:</p>
+<ul>
+<li><strong>Zero-shot:</strong> no examples, only the instruction.</li>
+<li><strong>One-shot:</strong> one example. The lecture defines a made-up word ("a Gigamuru is a Japanese musical instrument"), gives one example sentence as an <em>assistant</em> message, then asks for a sentence with another made-up word ("to screeg something is to swing a sword at it"). The model copies the pattern.</li>
+<li><strong>Few-shot:</strong> several examples.</li>
+</ul>
+<p>The examples are written as alternating user/assistant messages, so the model sees them as earlier turns of the conversation it should continue in the same way.</p>
+
+<h2>8.8 Chain prompting: split the problem across prompts</h2>
+<p>Modular components split a problem <em>within</em> one prompt. For complex tasks that's not enough, so split it <strong>between prompts</strong>: the <strong>output of one prompt becomes the input of the next</strong>.</p>
+<p>Lecture example: prompt 1 asks for a name and slogan for an LLM chatbot; prompt 2 asks for a short sales pitch for "<em>{the product description from prompt 1}</em>".</p>
+<p>Why it helps: each call does one focused job (so each can use its own instructions or even its own model and temperature), and you can inspect and fix the intermediate results.</p>
+
+<h2>8.9 Reasoning: chain-of-thought, self-consistency, tree-of-thought</h2>
+<p>Asked for an answer directly, LLMs often get multi-step problems wrong. Making them write the intermediate steps first improves accuracy, because each generated step becomes context for the next token.</p>
+<ul>
+<li><strong>Chain-of-thought (CoT):</strong> show examples whose answers <strong>include the reasoning steps</strong> ("thoughts"). With a bare "11" as the example answer, the model answers the cafeteria question (23 apples, used 20, bought 6) with a bare number, often wrong. With "Roger started with 5 balls. 2 cans of 3 is 6. 5 + 6 = 11. The answer is 11." as the example, the model also reasons step by step and gets 9.</li>
+<li><strong>Zero-shot CoT:</strong> no reasoning examples; just add "<strong>Let's think step-by-step</strong>". Useful when you have no worked examples.</li>
+<li><strong>Self-consistency:</strong> run the <strong>same prompt several times</strong> with sampling (varying temperature/top_p) to get different reasoning paths, then take the <strong>majority answer</strong>. It reduces the randomness of one sampled answer, at the cost of several calls.</li>
+<li><strong>Tree-of-thought:</strong> break the problem into steps; at each step <strong>explore several candidate thoughts</strong>, evaluate or vote on them, and expand only the most promising one. The zero-shot version simulates this in one prompt: "Imagine three different experts are answering this question… if any expert realises they're wrong, they leave."</li>
+</ul>
+<table>
+<thead><tr><th>Method</th><th>Examples needed?</th><th>Calls</th><th>Idea</th></tr></thead>
+<tbody>
+<tr><td>CoT</td><td>yes, with reasoning</td><td>1</td><td>reason before answering</td></tr>
+<tr><td>Zero-shot CoT</td><td>no</td><td>1</td><td>"Let's think step-by-step"</td></tr>
+<tr><td>Self-consistency</td><td>no</td><td>many</td><td>sample several paths, majority vote</td></tr>
+<tr><td>Tree-of-thought</td><td>no</td><td>many (or one simulated)</td><td>branch, evaluate, expand the best</td></tr>
+</tbody>
+</table>
+
+<h2>8.10 Output verification: making the output usable</h2>
+<p>In a real system the output feeds other code, so it must be correct and in the expected format. Four ways to guide or control it:</p>
+<ol>
+<li><strong>Examples:</strong> show the exact output structure (the lecture's RPG character profile: "only use this format", followed by a JSON skeleton with description, name, armor, weapon). Cheap, but the model can still break the format.</li>
+<li><strong>Grammar:</strong>
+<ul>
+<li><em>Validation with guardrails:</em> pass the output back to an LLM (as a new prompt) that checks it against predefined rules, and regenerate if it fails. You can also generate parts of the format yourself and let the model fill in only the gaps.</li>
+<li><em>Constrained sampling:</em> enforce the rules <strong>during</strong> generation, not afterwards. A grammar limits which tokens the model may choose at each step: a sentiment can only be <code>positive</code>, <code>negative</code> or <code>neutral</code>. The lecture uses the <strong>Outlines</strong> library: <code>outlines.from_transformers(model, tokenizer)</code> wraps a Hugging Face model, and <code>output_type=Warrior</code> (a Pydantic class with name, weapon, strength, level) forces valid output of that type.</li>
+</ul></li>
+<li><strong>Fine-tuning:</strong> train the model on examples of the desired behaviour and format.</li>
+<li><strong>RAG:</strong> retrieve relevant documents and put them in the prompt, so the answer is <strong>grounded</strong> in real information instead of made up (6.9).</li>
+</ol>
+<p><strong>Exam (Jan Q16):</strong> the main function of guardrails in online ML/LLM systems → <em>constrain harmful or invalid outputs at runtime.</em> They don't retrain models, log features or compute feature importance.</p>
+
+<h2>8.11 Summary</h2>
+<table>
+<thead><tr><th>Technique</th><th>What it is</th><th>Use it when</th></tr></thead>
+<tbody>
+<tr><td>Task-specific model</td><td>a model already fine-tuned for the task</td><td>one exists for your task and domain</td></tr>
+<tr><td>Embeddings + classifier</td><td>frozen embedding model → logistic regression</td><td>no ready model; you have some labels</td></tr>
+<tr><td>Generative + prompt</td><td>ask an LLM to output the label</td><td>no labels; flexible tasks</td></tr>
+<tr><td>Greedy / temperature 0</td><td>always the most probable token</td><td>deterministic output (classification, code)</td></tr>
+<tr><td>Temperature</td><td>flatten or sharpen the distribution</td><td>tune creativity</td></tr>
+<tr><td>top_k / top_p</td><td>fixed number / cumulative probability of candidates</td><td>cut off unlikely tokens</td></tr>
+<tr><td>Prompt components</td><td>persona, instruction, context, format, audience, tone, data</td><td>complex single prompts</td></tr>
+<tr><td>In-context learning</td><td>zero-, one-, few-shot examples</td><td>show instead of tell</td></tr>
+<tr><td>Chain prompting</td><td>output of one prompt → next prompt</td><td>multi-stage tasks</td></tr>
+<tr><td>CoT / self-consistency / ToT</td><td>reason first / vote / explore branches</td><td>multi-step reasoning</td></tr>
+<tr><td>Constrained sampling</td><td>a grammar restricts allowed tokens</td><td>output must match a schema</td></tr>
+<tr><td>RAG</td><td>retrieved documents in the prompt</td><td>answers must be grounded in facts</td></tr>
+</tbody>
+</table>
+<hr />
+<h1>Lectures 6–8 check</h1>
+<h2>Practice questions in the exam's style</h2>
+<p>These are not past-exam questions. They're written in the same "why does X exist" style to test Lectures 6–8. Closed book, then read the explanations for the ones you missed.</p>
+<div data-widget="quiz678"></div>
 <hr />
 <h1>Past exams</h1>
 <h2>Self-check quiz</h2>
 <div data-widget="quiz"></div>
 
-<h2>Later topics on the exams (these get detailed notes once you upload those lectures; CNNs are now Lecture 5 above)</h2>
+<h2>Later topics on the exams (detailed notes come when those lectures are uploaded)</h2>
+<p class="muted">Transformers are now Lecture 7 and feature stores, pipelines, event time and time travel are Lecture 6. What remains:</p>
 <ul>
-<li><strong>RNNs → attention → Transformers:</strong> an RNN squeezes the whole past into one hidden state, so distant information fades. Attention lets each step look directly at any earlier state. Transformers drop recurrence entirely, so all positions are processed <strong>in parallel</strong>. In self-attention, Q, K and V all come from the same sequence. Multiple heads let the model attend to several kinds of relationships at once.</li>
-<li><strong>Feature stores and pipelines:</strong> compute features once and reuse them identically in training and inference, which avoids training/serving skew. Time travel retrieves feature values <em>as they were</em> at a past time, so training data is reproducible. A feature view joins and selects features. Precomputed features cost storage but are fast. On-demand features save storage but add latency. Use event time, not processing time, so late and out-of-order events land in the correct window.</li>
 <li><strong>Testing and monitoring:</strong> feature unit tests require feature logic written as independent, testable functions. Contract tests check schema, ranges and meaning. Lineage traces data → features → model → deployment. Guardrails filter harmful or invalid outputs at runtime.</li>
 <li><strong>Drift:</strong> feature (covariate) drift is a change in the input distribution while the task stays the same, so <strong>retrain</strong> on fresh data. Concept drift is a change in the X→y relationship itself, so <strong>redesign</strong>.</li>
 <li><strong>Hyperparameter tuning:</strong> successive halving (SHA) gives many configurations a small budget, then keeps the best half and doubles their budget. But you must choose many configurations with little budget each, or few with more. HyperBand runs SHA with <strong>several such trade-offs</strong> and covers both.</li>
@@ -684,7 +1114,7 @@ As p̂ → 0, the cost → ∞. So the model is strongly pushed away from confid
 </ul>
 <h2>Study routine</h2>
 <ol>
-<li>Read one lecture section, then explain it out loud without notes. Then take the L1–L4 quiz closed-book and aim for 15 or more out of 16.</li>
+<li>Read one lecture section, then explain it out loud without notes. Then answer the matching past-exam questions closed-book (each section names them), and for Lectures 6–8 the self-check above.</li>
 <li>For each new lecture, upload the slides and I'll add detailed notes in this format.</li>
 <li>Every week, take both past exams closed-book and aim for 19 or more out of 20.</li>
 <li>In the last 2 weeks, only do mixed practice, with extra time on the weakest block (MLOps is the biggest).</li>
@@ -1313,6 +1743,205 @@ W.convbp = root => {
   };
   tW.querySelectorAll('td').forEach(td => td.onmouseenter = () => { focus = [+td.dataset.i, +td.dataset.j]; draw(); });
   draw();
+};
+
+// ================= Lectures 6–8 widgets =================
+W.pit = root => {
+  card(root, 'point-in-time join', 'Each dot is a feature value with the time it was written. Drag the label time of one training example (a transaction labelled fraud or not). A point-in-time join takes, for each feature, the latest value at or before that time. Switch to the naive join to see leakage.');
+  const F = [
+    { name: 'credit_rating', pts: [[0, 'A'], [4, 'B'], [9, 'C']] },
+    { name: 'num_tx_last_hour', pts: [[1, 3], [3, 7], [5, 2], [7, 12], [8, 4], [10, 1]] }];
+  const s = S('svg', { viewBox: '0 0 560 150', class: 'plot' }, root);
+  const X = d => 130 + d * (410 / 11), ROWY = [40, 92];
+  F.forEach((f, i) => {
+    S('line', { x1: X(0), x2: X(11), y1: ROWY[i], y2: ROWY[i], class: 'grid' }, s);
+    S('text', { x: 4, y: ROWY[i] + 4, class: 'lab' }, s).textContent = f.name;
+  });
+  for (let d = 0; d <= 11; d++) S('text', { x: X(d), y: 138, 'text-anchor': 'middle' }, s).textContent = d;
+  S('text', { x: 4, y: 138 }, s).textContent = 'day (event time)';
+  const g = S('g', {}, s);
+  let mode = 'pit', t = 6;
+  const r = row(root);
+  const bP = btn(r, 'Point-in-time join', () => { mode = 'pit'; draw(); });
+  const bN = btn(r, 'Naive join (latest value)', () => { mode = 'naive'; draw(); });
+  slider(root, 'label time (day)', 0.5, 10.5, 0.5, 6, v => { t = v; draw(); });
+  const o = out(root);
+  const C = { ok: 'var(--ok)', bad: 'var(--bad)', old: 'var(--c4)', fut: 'var(--line)' };
+  function draw() {
+    bP.classList.toggle('on', mode === 'pit'); bN.classList.toggle('on', mode === 'naive');
+    g.innerHTML = '';
+    S('line', { x1: X(t), x2: X(t), y1: 12, y2: 120, class: 'stopline' }, g);
+    S('text', { x: X(t), y: 10, 'text-anchor': 'middle', class: 'lab' }, g).textContent = 'label time';
+    const msgs = [];
+    F.forEach((f, i) => {
+      const before = f.pts.filter(p => p[0] <= t);
+      const pick = mode === 'pit' ? before[before.length - 1] : f.pts[f.pts.length - 1];
+      f.pts.forEach(p => {
+        const chosen = p === pick, fut = p[0] > t;
+        const fill = chosen ? (fut ? C.bad : C.ok) : fut ? C.fut : C.old;
+        S('circle', { cx: X(p[0]), cy: ROWY[i], r: chosen ? 13 : 10, style: `fill:${fill}` }, g);
+        const tx = S('text', { x: X(p[0]), y: ROWY[i] + 4, 'text-anchor': 'middle', class: 'nl' }, g); tx.textContent = p[1];
+        if (chosen) tx.setAttribute('style', 'fill:#fff');
+      });
+      if (!pick) { msgs.push(`<b>${f.name}</b>: no value yet at day ${t}`); return; }
+      msgs.push(pick[0] > t
+        ? `<b>${f.name} = ${pick[1]}</b> was written on day ${pick[0]}, <b>after</b> the label: <span style="color:var(--bad)"><b>leakage</b></span>, the model trains on the future.`
+        : `<b>${f.name} = ${pick[1]}</b> (written on day ${pick[0]}): the latest value the system could have known at day ${t}. ✓`);
+    });
+    o.innerHTML = msgs.join('<br>') + (mode === 'pit'
+      ? '<br><small>Grey dots before the pick would be <b>stale</b>; faint dots after the line are the <b>future</b> and must not be used.</small>'
+      : '<br><small>The naive join always takes today\'s value. Offline accuracy looks great; in production that information doesn\'t exist yet.</small>');
+  }
+};
+
+W.txtax = root => {
+  card(root, 'where does this transformation go?', 'Classify each transformation as model-independent (feature pipeline, stored), model-dependent (feature view, fitted on training data) or on-demand (computed from the request).');
+  const items = [
+    ['7-day rolling average of PM2.5 per city', 0, 'Needs only raw data, so it is computed once and stored for any model.'],
+    ['Number of transactions per card in the last hour', 0, 'A windowed aggregation over raw events: the classic reusable feature.'],
+    ['Min-max scaling of the amount, with the min and max of the training set', 1, 'It is fitted on this model\'s training data, so it lives in the feature view and is applied on read.'],
+    ['One-hot encoding of the user\'s country', 1, 'Encoding depends on the categories this model was trained on: model-dependent.'],
+    ['Filling missing ages with the training set\'s mean age', 1, 'Imputation uses a training-set statistic: model-dependent.'],
+    ['Distance between the user\'s current location (sent in the request) and the merchant', 2, 'The current location only exists in the request, so it can\'t be precomputed.'],
+    ['Sentence embedding of each product description, stored in a vector index', 0, 'Embedding raw text with a fixed model needs no training statistics: a reusable feature.'],
+    ['Seconds since the session started, using the timestamp in the prediction request', 2, 'It depends on a value that arrives with the request: on-demand.']];
+  const NAMES = ['Model-independent', 'Model-dependent', 'On-demand'];
+  let score = 0, answered = 0;
+  const tally = out(root);
+  const upd = () => tally.innerHTML = `Answered ${answered}/${items.length}, correct <b>${score}</b>.`;
+  items.forEach(([txt, ans, why]) => {
+    const q = H('div', { class: 'q' }, `<p>${txt}</p>`, root);
+    const r = row(q); const res = H('div', { class: 'muted' }, '', q);
+    const bs = NAMES.map((n, j) => btn(r, n, () => {
+      if (q.dataset.done) return; q.dataset.done = 1; answered++;
+      if (j === ans) score++;
+      bs[ans].classList.add('on'); bs.forEach(b => b.classList.add('ghost'));
+      res.innerHTML = (j === ans ? '<b style="color:var(--ok)">✓ Right.</b> ' : `<b style="color:var(--bad)">✗ It's ${NAMES[ans].toLowerCase()}.</b> `) + why;
+      upd();
+    }, 'ghost'));
+  });
+  root.appendChild(tally); upd();
+  btn(root, 'Reset', () => { root.innerHTML = ''; W.txtax(root); }, 'ghost');
+};
+
+W.attn = root => {
+  card(root, 'self-attention on "I am good"', 'Pick a query word. Its query vector is compared with every key (dot product), scaled by √d_k, turned into weights with softmax, and used to mix the value vectors. Then turn the scaling off and increase d_k to see why it exists.');
+  const T = ['I', 'am', 'good'];
+  const Q = [[1, 0, 1, 0], [0, 1, 0, 1], [1, 1, 0, 0]];
+  const K = [[1, 0, 1, 0], [0, 1, 1, 0], [1, 1, 0, 1]];
+  const V = [[1, 0, 0, 1], [0, 1, 0, 1], [0, 0, 1, 1]];
+  const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+  const soft = z => { const m = Math.max(...z), e = z.map(v => Math.exp(v - m)), s = e.reduce((a, b) => a + b, 0); return e.map(v => v / s); };
+  let qi = 0, scale = true, dk = 4;
+  const r = row(root);
+  const bs = T.map((w, i) => btn(r, `query: "${w}"`, () => { qi = i; draw(); }));
+  const r2 = row(root);
+  const bS = btn(r2, 'divide by √d_k: on', () => { scale = !scale; draw(); });
+  const r3 = row(root);
+  const DK = [4, 16, 64, 256];
+  slider(r3, 'd_k (vector length)', 0, 3, 1, 0, v => { dk = DK[v]; draw(); }).parentNode.querySelector('.slv').style.display = 'none';
+  const dkl = H('span', { class: 'slv' }, '', r3);
+  const tb = H('div', {}, '', root);
+  const o = out(root);
+  const mat = H('div', { class: 'cbp' }, '', root);
+  function weights(i) {
+    // Dot products of random d_k-dimensional vectors grow like √d_k; scaling cancels that growth.
+    const raw = K.map(k => dot(Q[i], k) * Math.sqrt(dk / 4));
+    const sc = raw.map(v => scale ? v / Math.sqrt(dk) : v);
+    return { raw, sc, w: soft(sc) };
+  }
+  function draw() {
+    dkl.textContent = dk;
+    bs.forEach((b, i) => b.classList.toggle('on', i === qi));
+    bS.textContent = 'divide by √d_k: ' + (scale ? 'on' : 'off'); bS.classList.toggle('on', scale);
+    const { raw, sc, w } = weights(qi);
+    tb.innerHTML = `<table><thead><tr><th>key</th><th>score q·k</th><th>${scale ? `÷ √${dk} = ${f(Math.sqrt(dk), 0)}` : 'not scaled'}</th><th>softmax weight</th></tr></thead><tbody>` +
+      T.map((t, j) => `<tr><td>"${t}"</td><td>${f(raw[j], 2)}</td><td>${f(sc[j], 2)}</td><td><div class="track" style="height:14px"><div class="fill" style="width:${(100 * w[j]).toFixed(1)}%"></div></div>${(100 * w[j]).toFixed(1)}%</td></tr>`).join('') + '</tbody></table>';
+    const z = V[0].map((_, c) => w.reduce((s, wj, j) => s + wj * V[j][c], 0));
+    const maxw = Math.max(...w);
+    o.innerHTML = `z<sub>${T[qi]}</sub> = ${w.map((x, j) => `${x.toFixed(2)}·v<sub>${T[j]}</sub>`).join(' + ')} = [${z.map(v => v.toFixed(2)).join(', ')}]` +
+      (maxw > 0.97 ? '<br><b style="color:var(--bad)">Softmax is saturated:</b> almost all weight on one word, so its gradient is close to zero and learning stalls. That\'s what dividing by √d_k prevents.' :
+        scale ? '<br><small>With scaling, the weights stay the same whatever d_k is: the scores stay in a range where softmax still has useful gradients.</small>' : '');
+    mat.innerHTML = '<div><div class="cbpt">All attention weights (rows = queries)</div><table class="mat"><tr><td></td>' + T.map(t => `<td>${t}</td>`).join('') + '</tr>' +
+      T.map((t, i) => { const ww = weights(i).w; return `<tr><td>${t}</td>` + ww.map(x => `<td style="background:color-mix(in srgb,var(--c1) ${Math.round(85 * x)}%,transparent)">${x.toFixed(2)}</td>`).join('') + '</tr>'; }).join('') + '</table></div>';
+  }
+  setTimeout(draw);
+};
+
+W.sampling = root => {
+  card(root, 'temperature, top-k and top-p', 'Next-token probabilities after "Why did the chicken …". Change the settings and watch which tokens stay in the running and how likely they are. Then generate 20 samples.');
+  const TOK = ['cross', 'go', 'run', 'join', 'lay', 'dance', 'bring', 'quit'];
+  const P0 = [0.45, 0.18, 0.10, 0.08, 0.07, 0.05, 0.04, 0.03];
+  let T = 1, K = 8, P = 1;
+  const r = row(root);
+  slider(r, 'temperature', 0, 2, 0.1, 1, v => { T = v; draw(); });
+  slider(r, 'top_k', 1, 8, 1, 8, v => { K = v; draw(); });
+  slider(r, 'top_p', 0.05, 1, 0.05, 1, v => { P = v; draw(); });
+  const bars = H('div', { class: 'bars' }, '', root);
+  const rows = TOK.map(t => {
+    const b = H('div', { class: 'bar', style: 'grid-template-columns:4rem 1fr 3.5rem' }, `<span>${t}</span>`, bars);
+    const tr = H('div', { class: 'track' }, '', b); const fl = H('div', { class: 'fill' }, '', tr);
+    const v = H('span', { class: 'slv' }, '', b); return { b, fl, v };
+  });
+  const r2 = row(root);
+  const o = out(root);
+  let dist = P0;
+  function compute() {
+    if (T === 0) return P0.map((_, i) => i === 0 ? 1 : 0);
+    let p = P0.map(x => Math.pow(x, 1 / T)); let s = p.reduce((a, b) => a + b, 0); p = p.map(x => x / s);
+    const order = p.map((x, i) => [x, i]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+    const keep = new Set(); let cum = 0;
+    for (const i of order.slice(0, K)) { keep.add(i); cum += p[i]; if (cum >= P - 1e-9) break; }
+    p = p.map((x, i) => keep.has(i) ? x : 0); s = p.reduce((a, b) => a + b, 0);
+    return p.map(x => x / s);
+  }
+  function draw() {
+    dist = compute();
+    rows.forEach((r, i) => { r.fl.style.width = (100 * dist[i]) + '%'; r.v.textContent = dist[i] ? (100 * dist[i]).toFixed(1) + '%' : 'out'; r.b.style.opacity = dist[i] ? 1 : 0.35; });
+    const n = dist.filter(x => x > 0).length;
+    o.innerHTML = T === 0 ? '<b>Temperature 0 = greedy:</b> always "cross". Same output every time.' :
+      `${n} candidate token${n > 1 ? 's' : ''}. ${T < 0.5 ? 'Low temperature sharpens the distribution toward the top token.' : T > 1.2 ? 'High temperature flattens it, so unlikely tokens get picked more often.' : ''} ${P < 1 ? `top_p keeps the fewest tokens whose probability adds up to ${P.toFixed(2)}.` : ''} ${K < 8 ? `top_k keeps the ${K} most likely.` : ''}`;
+  }
+  btn(r2, 'Generate 20 samples', () => {
+    const c = TOK.map(() => 0);
+    for (let n = 0; n < 20; n++) { let u = Math.random(), i = 0; while (i < dist.length - 1 && (u -= dist[i]) > 0) i++; c[i]++; }
+    o.innerHTML = 'Why did the chicken … ' + TOK.map((t, i) => c[i] ? `<b>${t}</b>×${c[i]}` : '').filter(Boolean).join(', ');
+  });
+  setTimeout(draw);
+};
+
+W.quiz678 = root => {
+  root.classList.add('widget');
+  H('div', { class: 'wtitle' }, '📝 Lectures 6–8: self-check', root);
+  H('p', { class: 'wblurb' }, 'Written for practice, not from a past exam. Answer all, then check.', root);
+  const Qs = [
+    ['A training example is labelled at 09:58. Which value of a mutable feature should the training data use?', ['The latest value in the table today', 'The latest value at or before 09:58', 'The first value ever written', 'The average of all values'], 1, 'A point-in-time join: anything later leaks the future into training; anything older is needlessly stale (6.6).'],
+    ['Which transformation belongs in the feature view (applied on read) rather than in the feature pipeline?', ['A 1-hour windowed sum of transactions per card', 'Joining two raw tables', 'Standard scaling with the training set\'s mean and standard deviation', 'Embedding product descriptions'], 2, 'It is fitted on this model\'s training data, so it is model-dependent (6.10). The others are model-independent.'],
+    ['Why can\'t a real-time system just compute all features inside its online model service?', ['The model would be too large', 'The request only carries IDs; history such as "spend in the last hour" must be precomputed to be available at low latency', 'Online services cannot run Python', 'Feature stores are required by law'], 1, 'Online models are stateless. The feature store gives them history and context at low latency (6.2).'],
+    ['Feature freshness measures the time from…', ['model training to deployment', 'a data event until a prediction that uses it reaches the client', 'one feature view version to the next', 'a request to the model\'s forward pass only'], 1, 'Start the timer at the event, stop it at the client (6.8). TikTok: 1–2 s.'],
+    ['Why are versioned features needed for a safe model rollback?', ['Old models must read the feature versions they were trained on', 'Feature stores delete old models', 'Rollbacks require retraining', 'Models cannot be versioned'], 0, 'Model v1 trained on air_quality_v1 features must read those again after a rollback (6.11).'],
+    ['An n-gram model gives "students opened their laptops" probability 0 because that 4-gram never occurred. This is the…', ['storage problem', 'sparsity problem', 'vanishing gradient problem', 'positional encoding problem'], 1, 'Unseen n-grams get zero counts; larger n makes it worse (7.2).'],
+    ['Why are the scores QKᵀ divided by √d_k?', ['To reduce the number of parameters', 'So the dot products don\'t grow with the vector length and saturate softmax, which keeps gradients stable', 'To normalize the value vectors', 'To encode word order'], 1, 'Long vectors give large dot products; softmax then puts all weight on one word and its gradient vanishes (7.8).'],
+    ['Why does a Transformer need positional encoding?', ['To reduce memory', 'All tokens are processed in parallel, so without it the model cannot tell word order', 'To mask future tokens', 'To replace the feedforward layer'], 1, 'Self-attention treats the input as a set; an RNN gets order from reading word by word (7.10).'],
+    ['During training, why is the decoder\'s self-attention masked?', ['To save memory', 'So a position cannot attend to later tokens, which it must predict', 'To make attention faster', 'Because the encoder already did it'], 1, 'The full target is fed in parallel during training; the mask hides the future (7.11).'],
+    ['What does temperature 0 do?', ['Always picks the most probable token, so the output is the same every time', 'Samples uniformly from all tokens', 'Keeps only tokens above 0 probability', 'Makes the output more diverse'], 0, 'T → 0 sharpens the distribution until the top token has all the probability (8.5).'],
+    ['What does top_p = 0.9 do?', ['Keeps the 90 most probable tokens', 'Keeps the smallest set of most probable tokens whose cumulative probability reaches 0.9', 'Sets the temperature to 0.9', 'Removes 10% of the vocabulary at random'], 1, 'Nucleus sampling: the number of candidates adapts to how confident the model is (8.5).'],
+    ['No model was fine-tuned for your classification task, and you have a few thousand labels. The cheapest approach from the lecture?', ['Train a Transformer from scratch', 'Embed the texts with a pretrained embedding model and train a logistic regression on the embeddings', 'Build a 5-gram model', 'Use a generative model at temperature 2'], 1, 'Two steps: a frozen embedding model makes features, a small classifier learns the task (8.3).'],
+    ['Self-consistency improves reasoning by…', ['asking the model to check its grammar', 'sampling several reasoning paths for the same prompt and taking the majority answer', 'chaining two prompts', 'fine-tuning on reasoning examples'], 1, 'Different samples make different mistakes; the majority answer is more reliable (8.9).'],
+    ['How does constrained sampling differ from validating the output afterwards?', ['It restricts which tokens can be generated during decoding, so the output must follow the grammar', 'It lowers the temperature', 'It retries until a validator passes', 'It retrieves documents first'], 0, 'The grammar is enforced token by token while generating, e.g. with Outlines and a Pydantic type (8.10).']];
+  const body = H('div', {}, Qs.map((q, i) => `<div class="q"><p><b>${i + 1}.</b> ${q[0]}</p>${q[1].map((t, j) => `<label class="opt"><input type="radio" name="q678_${i}" value="${j}"> <span>(${'abcd'[j]}) ${t}</span></label>`).join('')}<div class="muted ex" style="display:none;font-size:.88rem"></div></div>`).join(''), root);
+  const go = row(root), res = out(root);
+  btn(go, 'Check my answers', () => {
+    let sc = 0;
+    body.querySelectorAll('.q').forEach((qd, i) => {
+      const pick = qd.querySelector('input:checked'), k = Qs[i][2];
+      qd.querySelectorAll('.opt').forEach(l => { const v = +l.querySelector('input').value; l.classList.toggle('right', v === k); l.classList.toggle('wrong', !!pick && v === +pick.value && v !== k); });
+      if (pick && +pick.value === k) sc++;
+      const ex = qd.querySelector('.ex'); ex.style.display = 'block'; ex.textContent = Qs[i][3];
+    });
+    res.innerHTML = `Score: <b>${sc}/${Qs.length}</b>. ${sc >= Qs.length - 1 ? '🎉 Ready for this block.' : 'Reread the sections named in the explanations, then retake.'}`;
+  });
+  btn(go, 'Reset', () => { root.innerHTML = ''; W.quiz678(root); }, 'ghost');
 };
 </script>
 </body></html>
