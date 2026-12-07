@@ -1095,26 +1095,234 @@ As p̂ → 0, the cost → ∞. So the model is strongly pushed away from confid
 </tbody>
 </table>
 <hr />
+<h1>LECTURE 11: MLOps (Ahmad Al-Shishtawy, 3 Dec)</h1>
+<p>Lecture 6 showed the <em>shape</em> of an ML system (feature, training and inference pipelines). This lecture is about keeping that system <strong>correct over time</strong>: why ML systems decay, what to test, how to version, ship and monitor, and what to do when the world changes. It finishes the job of four of Jim Dowling's twelve fallacies from 6.11 (numbers 7, 8 and 9 here, and 12 next lecture). These topics are behind several exam questions: feature tests, lineage, drift, and retrain versus redesign.</p>
+
+<h2>11.1 Why ML systems rot</h2>
+<p>The opening questions were about our own CNN lab. Which split, normalization statistics and augmentation produced your reported test accuracy? Could you reproduce it today on a different GPU? In Task 4 you corrupted the test images <em>yourself</em>, but in production nobody tells you when the inputs change. And if a teammate changed the preprocessing code, would anything have failed?</p>
+<p>Usually the honest answer is "no, nothing would fail". That is the point. An ML system can be <strong>wrong without crashing</strong>: the service is up, predictions come back with HTTP 200, and they're quietly worse. Recall Sculley's figure from Lecture 6: the ML code is a tiny box surrounded by configuration, data collection, data verification, feature extraction, serving, monitoring and more. Most of the ways a system decays live in those surrounding boxes.</p>
+
+<h2>11.2 Hidden technical debt (Sculley et al., 2015)</h2>
+<p>Technical debt is the future cost of a shortcut taken today. ML adds kinds of debt that ordinary software doesn't have:</p>
+<ul>
+<li><strong>Entanglement, or CACE: Changing Anything Changes Everything.</strong> A model uses features x₁…xₙ. Change the distribution of x₁, add a feature, or remove one, and the weights and importance of <em>all the others</em> may change. No input is ever truly independent. This is the deepest form of ML debt, because you can't change one part in isolation.</li>
+<li><strong>Correction cascades.</strong> Model m_A solves problem A. Problem A′ is almost the same, so you train m_A′ to <em>correct</em> m_A's output, then m_A″ on top of that. Now improving any single model can make the whole system worse: an <strong>improvement deadlock</strong>.</li>
+<li><strong>Undeclared consumers</strong> (visibility debt). Your predictions land in a file, log, topic or table, and someone downstream reads them without telling you. Now your "improvement" breaks their system in ways nobody understands, and every change to your model costs more. It can also create hidden feedback loops. The fix is access control or strict SLAs, because otherwise engineers use whatever signal is most convenient.</li>
+<li><strong>Glue code</strong> (code that converts data in and out of general-purpose packages), <strong>pipeline jungles</strong> (scrapes, joins and intermediate files grown one requirement at a time; usually only a holistic rewrite fixes them), and <strong>configuration debt</strong> (a mature ML system has more lines of configuration than model code). <strong>Sculley's rule:</strong> configuration gets a full code review and lives in the repository.</li>
+</ul>
+
+<h2>11.3 Fallacy 7: "MLOps is just DevOps for ML"</h2>
+<table>
+<thead><tr><th>DevOps</th><th>MLOps</th></tr></thead>
+<tbody><tr><td>A change in <strong>source code</strong> triggers automated testing and deployment.</td><td>A change in source code <strong>or in incoming data</strong> triggers automated testing and deployment.</td></tr></tbody>
+</table>
+<p><strong>Your repository is not the only input to your system.</strong> Data changes arrive without a commit, so CI/CD that only watches git misses them. A Microsoft study of nine teams that already used Agile processes found three things that really are different for ML:</p>
+<ol>
+<li>discovering, managing and <strong>versioning data</strong> is much harder than anything in ordinary software engineering;</li>
+<li>customizing and reusing models needs skills that software teams usually don't have;</li>
+<li>AI components are hard to treat as separate modules: models are <strong>entangled</strong> (CACE) and their errors behave non-monotonically.</li>
+</ol>
+
+<h2>11.4 Fallacy 8: "Versioning models is enough for safe rollback"</h2>
+<p>Suppose model v2 was trained on feature view v2, and you roll back only the model. Now model v1 reads v2 features it never saw in training. That is <strong>training/serving skew</strong>, and <strong>nothing fails</strong>: the service is up and returns predictions, and they are wrong. <strong>Safe rollback needs matching feature-view and model versions</strong>, not model versions alone. This is the air-quality example from 6.11 seen from the operations side.</p>
+
+<h2>11.5 What to test: the ML Test Score (Breck et al., 2017)</h2>
+<p>Jim's slide placed seven kinds of test on the FTI pipelines (feature pipeline tests, unit tests, data validation, model validation, evals, A/B tests, feature and model monitoring) without detail. The ML Test Score fills it in: <strong>28 tests in four areas</strong>. It is a rubric to score a system with, not a checklist.</p>
+<table>
+<thead><tr><th>Area</th><th>Question it asks</th></tr></thead>
+<tbody>
+<tr><td>Features and data</td><td>Is the data what you think it is?</td></tr>
+<tr><td>Model development</td><td>Is the model better than the alternatives?</td></tr>
+<tr><td>ML infrastructure</td><td>Can you rebuild and roll back any of this?</td></tr>
+<tr><td>Monitoring</td><td>Will you find out when it breaks?</td></tr>
+</tbody>
+</table>
+<p><strong>Seven tests worth memorising:</strong></p>
+<ul>
+<li><strong>Data 1:</strong> feature expectations are captured in a schema.</li>
+<li><strong>Data 7:</strong> all input feature code is tested.</li>
+<li><strong>Model 4:</strong> the impact of model staleness is known (how fast does accuracy decay if you don't retrain? This sets the retraining schedule).</li>
+<li><strong>Infra 1:</strong> training is reproducible.</li>
+<li><strong>Infra 3:</strong> the full ML pipeline is integration tested.</li>
+<li><strong>Infra 7:</strong> models can be quickly and safely rolled back.</li>
+<li><strong>Monitor 3:</strong> training and serving features compute the same values (no skew).</li>
+</ul>
+<p><strong>Scoring.</strong> Each test earns <strong>0.5 points</strong> if it is run manually, documented and distributed, and <strong>1 point</strong> if a system runs it automatically on a repeated basis. Points are summed within each area, and the <strong>final score is the minimum across the four areas, not the mean</strong>. Why the minimum? A system is only as reliable as its weakest area. Perfect model tests don't help if nobody would notice the input data breaking.</p>
+<table>
+<thead><tr><th>Score</th><th>What it means</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>more of a research project than a productionized system</td></tr>
+<tr><td>(0, 1]</td><td>not totally untested, but serious holes in reliability are plausible</td></tr>
+<tr><td>(1, 2]</td><td>a first pass at productionization; more investment needed</td></tr>
+<tr><td>(2, 3]</td><td>reasonably tested; more of it could be automated</td></tr>
+<tr><td>(3, 5]</td><td>strong automated testing and monitoring; ready for mission-critical use</td></tr>
+<tr><td>&gt; 5</td><td>exceptional</td></tr>
+</tbody>
+</table>
+<div data-widget="mlts"></div>
+
+<h2>11.6 Making features testable, and validating data on write</h2>
+<p><strong>Why nobody unit-tests features:</strong> the logic is buried in a notebook cell between a read and a write, e.g. <code>df["amount_zscore"] = (df.amount - df.amount.mean()) / df.amount.std()</code>. You can't call that from a test, and it silently recomputes the mean on whatever data it is given (at inference time, the wrong data).</p>
+<p><strong>The fix:</strong> refactor it into a <strong>pure function</strong> whose fitted parameters are explicit arguments, then test it on a case with a known answer:</p>
+<pre><code>def zscore(s, mean, std):
+    return (s - mean) / std
+
+def test_zscore_centers_and_scales():
+    out = zscore(pd.Series([1.0, 2.0, 3.0]), mean=2.0, std=1.0)
+    assert out.tolist() == [-1.0, 0.0, 1.0]</code></pre>
+<p>Making <code>mean</code> and <code>std</code> explicit also fixes a skew bug: they're fitted once on the training data (a model-dependent transformation, 6.10) and passed in at both training and serving time.</p>
+<p><strong>Unit tests check your code. They say nothing about today's data.</strong> For that you <strong>validate data where it enters the system</strong> (on every write to the feature store), with declared expectations: not null, values in a range, categories from an allowed set, a column mean within bounds (Great Expectations style). If a batch fails: <strong>reject it, or quarantine it and alert. Don't write it and hope.</strong></p>
+<p><strong>Exam (Jan Q14):</strong> "Main purpose of feature contract unit tests?" → <em>to verify that features satisfy the expected schema, ranges and semantics.</em> Not feature importance, model comparison or latency. <strong>Exam (re-exam Q18):</strong> "Key requirement for feature unit tests?" → <em>independent, testable feature functions</em>, exactly the refactoring above. Large datasets, distributed execution and model training are distractors.</p>
+
+<h2>11.7 Fallacy 9: "There is no need for data versioning", and lineage</h2>
+<p>What does a typical project version?</p>
+<table>
+<thead><tr><th>Asset</th><th>Versioned by</th></tr></thead>
+<tbody>
+<tr><td>Source code</td><td>git (solved)</td></tr>
+<tr><td>Feature data</td><td>?</td></tr>
+<tr><td>Training data</td><td>?</td></tr>
+<tr><td>Feature schema</td><td>?</td></tr>
+<tr><td>Model weights</td><td>model registry</td></tr>
+<tr><td>Deployment config</td><td>git, if you follow Sculley's rule</td></tr>
+</tbody>
+</table>
+<p>Three of the six have no answer in a typical student project, and <strong>git is not the answer to any of them</strong> (the data is too large and changes too often). Feature-store versioning plus time travel (6.7) is.</p>
+<p><strong>Lineage</strong> is the recorded chain upstream source → feature group → feature view → training data → model → deployment. It answers two kinds of question:</p>
+<ul>
+<li><strong>Debugging:</strong> "the model started under-serving one customer segment; what changed?" Follow the chain back and find that an upstream CRM export changed its schema. Without the chain, that's a week of guessing.</li>
+<li><strong>Governance:</strong> "which models consume features from a PII-tagged feature group, even though the model itself carries no PII tag?" and "can I delete this feature group, or is something still reading it?" This is the question that arrives with a lawyer attached.</li>
+</ul>
+<p><strong>Governance</strong> means the policies, processes and controls that keep an organization compliant with regulation and its own rules. For <strong>high-risk systems</strong> the EU AI Act requires a continuous risk-management system (Art. 9), relevant, representative and as error-free as possible data (Art. 10), automatic event logging over the system's lifetime (Art. 12), interpretable output and effective human oversight (Arts. 13–14), and appropriate accuracy, robustness and cybersecurity (Art. 15). Per the lecture, this applies to hiring, credit scoring, education and other Annex III uses from 2 December 2027. Logging and lineage are how you prove compliance.</p>
+<p><strong>Exam (Jan Q15):</strong> "Key value of lineage in offline testing and debugging?" → <em>it tracks how data, features, models and deployments are connected.</em> It doesn't speed up training, replace version control or enforce fairness automatically.</p>
+
+<h2>11.8 Shipping changes safely</h2>
+<p><strong>Migrate code, not assets.</strong> A pull request on a feature or training pipeline triggers tests in staging. When they pass and the staging owner accepts it, the same code is tested for production, and if that passes it deploys automatically. Each environment builds its <em>own</em> features, training data and model from the code it was given. Assets aren't copied between environments.</p>
+<table>
+<thead><tr><th>Strategy</th><th>Mechanism</th><th>Answers</th></tr></thead>
+<tbody>
+<tr><td>Blue/green</td><td>two identical environments; switch all traffic</td><td>Does it work?</td></tr>
+<tr><td>Canary</td><td>a small share of traffic goes to the new version</td><td>Does it work at scale?</td></tr>
+<tr><td>Shadow</td><td>the new model sees real traffic, but its predictions aren't served</td><td>Does it work on real inputs?</td></tr>
+<tr><td>A/B</td><td>split the traffic and measure a business KPI</td><td>Does it <em>help</em>?</td></tr>
+</tbody>
+</table>
+<p><strong>Why A/B and not just blue/green?</strong> A model exists to move a KPI (conversion, retention, fraud caught). Blue/green runs one version at a time, so any KPI difference is <strong>confounded</strong> with everything else that changed between the two periods. A canary's traffic share is chosen for safety, not statistical power. Only A/B runs both versions <strong>at the same time on comparable traffic</strong>, which isolates the model's effect. You never really know whether a model helps until it runs in production against a control.</p>
+
+<h2>11.9 Monitoring: metrics, logs, and the missing labels</h2>
+<table>
+<thead><tr><th></th><th>Metrics</th><th>Logs</th></tr></thead>
+<tbody>
+<tr><td>What</td><td>measurements: requests/s, CPU, memory, queue length, latency percentiles</td><td>events with payloads: features, prediction, timings, custom fields</td></tr>
+<tr><td>Cost</td><td>cheap, aggregated, numeric</td><td>expensive, searchable, per request</td></tr>
+<tr><td>Tools</td><td>Prometheus, Grafana</td><td>OpenSearch</td></tr>
+</tbody>
+</table>
+<p>OpenTelemetry is the collection standard for both. <strong>What to log in an inference pipeline:</strong> request id and serving keys; features <strong>as retrieved, before transformation</strong>; features <strong>as passed to the model, after transformation</strong>; the prediction; model version and feature-view version; timings per stage. <strong>Logging both sides of the transformation is what lets you detect skew.</strong> One side alone tells you nothing.</p>
+<p><strong>The problem that makes ML monitoring hard:</strong> you log the prediction today, but the outcome arrives next week, next quarter, or never. So the metric you actually care about, prediction quality on live traffic, is exactly the one you <strong>can't compute now</strong>. Everything else you monitor is a proxy for it.</p>
+
+<h2>11.10 Drift</h2>
+<table>
+<thead><tr><th>Name</th><th>What shifts</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td>Covariate (feature) shift</td><td>P(X)</td><td>more transactions from a new country</td></tr>
+<tr><td>Label shift</td><td>P(y)</td><td>fraud becomes more common overall</td></tr>
+<tr><td>Concept drift</td><td>P(y | X)</td><td>the same transaction pattern now means something different</td></tr>
+</tbody>
+</table>
+<p><strong>Concept drift is the one that invalidates your model, and it's also the one you can't measure without labels.</strong> In practice you compute proxies:</p>
+<table>
+<thead><tr><th>Compare</th><th>Detects</th></tr></thead>
+<tbody>
+<tr><td>new batch vs the existing feature group</td><td>ingestion anomalies, a broken upstream</td></tr>
+<tr><td>inference features vs training features</td><td>the model is seeing a new world (covariate shift)</td></tr>
+<tr><td>recent predictions vs training labels</td><td>the output distribution has moved</td></tr>
+<tr><td>predictions vs outcomes (when they arrive)</td><td>real performance decay</td></tr>
+<tr><td>business KPI over time</td><td>the only thing anyone outside the team cares about</td></tr>
+</tbody>
+</table>
+<p><strong>Mechanics:</strong> (1) pick a <strong>reference window</strong> (the training data, or a known-healthy period); (2) a <strong>detection window</strong> (e.g. the last day); (3) compute a <strong>distance</strong> between the two distributions: Kolmogorov–Smirnov (KS), Population Stability Index (PSI) or Wasserstein; (4) compare it with a <strong>threshold</strong> to alert or retrain. Window length is a trade-off: too short and you alert on noise, too long and you notice drift a week late. Sampling matters too.</p>
+<p><strong>Univariate is not enough.</strong> Per-feature tests catch gross breakage: a column goes null, a unit changes, a category disappears. But they miss changes in the <em>joint</em> distribution, where every marginal looks normal but the combination never occurred in training. Multivariate methods fit a model to the training distribution (e.g. an autoencoder) and watch its reconstruction error on live data. And now you have a second model to monitor.</p>
+<p><strong>The thing nobody warns you about: multiple comparisons.</strong> 200 features, a per-feature test at p &lt; 0.05, run hourly. Even with <strong>no real drift at all</strong>, you expect 200 × 0.05 = <strong>10 false alarms every hour</strong>. Within a week the team mutes the channel, and then you have no monitoring at all, only the appearance of it.</p>
+<div data-widget="alarms"></div>
+<p><strong>Exam (Jan Q18):</strong> "What distinguishes feature drift from concept drift?" → <em>feature drift is a change in the input distribution; concept drift is a change in the relationship between inputs and outcomes.</em> <strong>Exam (re-exam Q19):</strong> "Which drift is a shift in the input features at inference?" → <em>feature (covariate) drift.</em> Label shift is about P(y); concept drift is about P(y|X).</p>
+
+<h2>11.11 Retrain, or redesign?</h2>
+<table>
+<thead><tr><th>Retrain</th><th>Redesign</th></tr></thead>
+<tbody><tr>
+<td>The relationship still holds; <strong>the data moved</strong> (covariate shift). Automate it: trigger on drift or on a schedule informed by Model 4 (how fast staleness hurts).</td>
+<td>The relationship changed (concept drift), or the features no longer carry the signal. <strong>No amount of retraining fixes this.</strong> Iterate on the data and features, not necessarily the model.</td>
+</tr></tbody>
+</table>
+<p><strong>Exam (Jan Q17):</strong> "When should retraining be preferred over redesigning?" → <em>when feature drift occurs but the underlying task remains stable.</em> The trap is "when concept drift fundamentally changes the prediction task": that's when you <em>redesign</em>. Infrastructure metrics degrading is an ops problem, and with no labels you can't retrain at all.</p>
+
+<h2>11.12 The three Vs, and the four fallacies answered</h2>
+<p>From interviews with 20 ML engineers running production systems (Shankar et al., 2022):</p>
+<ul>
+<li><strong>Velocity:</strong> ML is experimental, so iteration speed dominates productivity (idea to trained model in a day).</li>
+<li><strong>Validation:</strong> errors get more expensive once users see them, so test changes, prune bad ideas and monitor pipelines as early as possible.</li>
+<li><strong>Versioning:</strong> you can't anticipate every bug, so keep multiple versions of models and datasets. The usual response to a bad model in production is to switch to a simpler, older or retrained one.</li>
+</ul>
+<table>
+<thead><tr><th>Fallacy</th><th>Answer</th></tr></thead>
+<tbody>
+<tr><td>7. "MLOps is just DevOps for ML"</td><td>data is an input, so changes arrive without a commit</td></tr>
+<tr><td>8. "Versioning models is enough"</td><td>feature and model versions are coupled; skew fails silently</td></tr>
+<tr><td>9. "No need for data versioning"</td><td>debugging, reproducibility and traceability all require it</td></tr>
+<tr><td>12. "LLMOps is not MLOps"</td><td>next lecture</td></tr>
+</tbody>
+</table>
+<p><strong>What to do with this:</strong> score something you've built against the ML Test Score (expect 0); find your weakest area, because that minimum <em>is</em> your score; refactor one feature transformation into a function and write one test.</p>
+
+<h2>11.13 Summary</h2>
+<table>
+<thead><tr><th>Concept</th><th>One-line meaning</th><th>Why it matters</th></tr></thead>
+<tbody>
+<tr><td>CACE</td><td>changing anything changes everything</td><td>you can't change one feature in isolation</td></tr>
+<tr><td>Correction cascade</td><td>models stacked to correct models</td><td>improvement deadlock</td></tr>
+<tr><td>Undeclared consumers</td><td>unknown readers of your predictions</td><td>hidden coupling; changes break others</td></tr>
+<tr><td>Configuration debt</td><td>more config than model code</td><td>review config and keep it in the repo</td></tr>
+<tr><td>MLOps vs DevOps</td><td>data changes also trigger tests and deploys</td><td>the repo isn't the only input</td></tr>
+<tr><td>Coupled rollback</td><td>roll back model + feature view together</td><td>otherwise silent training/serving skew</td></tr>
+<tr><td>ML Test Score</td><td>28 tests, 4 areas, 0.5 manual / 1 automated</td><td>final score = <strong>minimum</strong> area</td></tr>
+<tr><td>Feature unit test</td><td>pure function, explicit fitted parameters</td><td>tests the code (Jan Q14, re-exam Q18)</td></tr>
+<tr><td>Data validation on write</td><td>expectations checked on ingest</td><td>tests today's data; reject or quarantine</td></tr>
+<tr><td>Lineage</td><td>source → features → data → model → deployment</td><td>debugging and governance (Jan Q15)</td></tr>
+<tr><td>Blue/green, canary, shadow, A/B</td><td>works? at scale? on real inputs? helps?</td><td>only A/B isolates the KPI effect</td></tr>
+<tr><td>Log both sides</td><td>features before and after transformation</td><td>detects skew</td></tr>
+<tr><td>Delayed labels</td><td>outcomes arrive late or never</td><td>live quality must be proxied</td></tr>
+<tr><td>Covariate / label / concept drift</td><td>P(X) / P(y) / P(y|X)</td><td>concept drift breaks the model (Jan Q18, re-exam Q19)</td></tr>
+<tr><td>KS / PSI / Wasserstein</td><td>distance between reference and detection windows</td><td>drift alarm with a threshold</td></tr>
+<tr><td>Multiple comparisons</td><td>many tests × p = many false alarms</td><td>alarm fatigue kills monitoring</td></tr>
+<tr><td>Retrain vs redesign</td><td>data moved vs relationship changed</td><td>Jan Q17</td></tr>
+</tbody>
+</table>
+<hr />
 <h1>Lectures 6–8 check</h1>
 <h2>Practice questions in the exam's style</h2>
 <p>These are not past-exam questions. They're written in the same "why does X exist" style to test Lectures 6–8. Closed book, then read the explanations for the ones you missed.</p>
 <div data-widget="quiz678"></div>
+<hr />
+<h1>Lecture 11 check</h1>
+<h2>Practice questions on MLOps</h2>
+<p>Not past-exam questions: written in the exam's "why does X exist" style to test Lecture 11. Closed book, then read the explanations for the ones you missed.</p>
+<div data-widget="quiz11"></div>
 <hr />
 <h1>Past exams</h1>
 <h2>Self-check quiz</h2>
 <div data-widget="quiz"></div>
 
 <h2>Later topics on the exams (detailed notes come when those lectures are uploaded)</h2>
-<p class="muted">Transformers are now Lecture 7 and feature stores, pipelines, event time and time travel are Lecture 6. What remains:</p>
+<p class="muted">Transformers are Lecture 7; feature stores, pipelines, event time and time travel are Lecture 6; testing, lineage, drift and retrain-vs-redesign are Lecture 11. What remains:</p>
 <ul>
-<li><strong>Testing and monitoring:</strong> feature unit tests require feature logic written as independent, testable functions. Contract tests check schema, ranges and meaning. Lineage traces data → features → model → deployment. Guardrails filter harmful or invalid outputs at runtime.</li>
-<li><strong>Drift:</strong> feature (covariate) drift is a change in the input distribution while the task stays the same, so <strong>retrain</strong> on fresh data. Concept drift is a change in the X→y relationship itself, so <strong>redesign</strong>.</li>
+<li><strong>Guardrails</strong> (LLMOps, the lecture after MLOps): filters that block harmful or invalid outputs at runtime.</li>
 <li><strong>Hyperparameter tuning:</strong> successive halving (SHA) gives many configurations a small budget, then keeps the best half and doubles their budget. But you must choose many configurations with little budget each, or few with more. HyperBand runs SHA with <strong>several such trade-offs</strong> and covers both.</li>
 <li><strong>Distributed training:</strong> a parameter server is a central node that every worker sends gradients to, which makes it a bottleneck. AllReduce spreads the communication among the workers themselves. Data parallelism copies the model to each device, each with different data. <strong>Model parallelism</strong> splits the model itself across devices, which you need when it doesn't fit on one.</li>
 </ul>
 <h2>Study routine</h2>
 <ol>
-<li>Read one lecture section, then explain it out loud without notes. Then answer the matching past-exam questions closed-book (each section names them), and for Lectures 6–8 the self-check above.</li>
+<li>Read one lecture section, then explain it out loud without notes. Then answer the matching past-exam questions closed-book (each section names them), and for Lectures 6–8 and 11 the self-checks above.</li>
 <li>For each new lecture, upload the slides and I'll add detailed notes in this format.</li>
 <li>Every week, take both past exams closed-book and aim for 19 or more out of 20.</li>
 <li>In the last 2 weeks, only do mixed practice, with extra time on the weakest block (MLOps is the biggest).</li>
@@ -1942,6 +2150,75 @@ W.quiz678 = root => {
     res.innerHTML = `Score: <b>${sc}/${Qs.length}</b>. ${sc >= Qs.length - 1 ? '🎉 Ready for this block.' : 'Reread the sections named in the explanations, then retake.'}`;
   });
   btn(go, 'Reset', () => { root.innerHTML = ''; W.quiz678(root); }, 'ghost');
+};
+
+W.mlts = root => {
+  card(root, 'the ML Test Score', 'Give each area its points (0.5 per manual, documented test; 1 per automated one; 7 tests per area). The final score is the minimum, not the mean.');
+  const AREAS = ['Features and data', 'Model development', 'ML infrastructure', 'Monitoring'];
+  const v = [3, 4, 1.5, 0];
+  const r = row(root);
+  AREAS.forEach((a, i) => slider(r, a, 0, 7, 0.5, v[i], x => { v[i] = x; draw(); }));
+  const o = out(root);
+  const band = s => s === 0 ? 'more of a research project than a productionized system' : s <= 1 ? 'serious holes in reliability are plausible' : s <= 2 ? 'a first pass at productionization' : s <= 3 ? 'reasonably tested; automate more' : s <= 5 ? 'strong automated testing and monitoring' : 'exceptional';
+  function draw() {
+    const mn = Math.min(...v), mean = v.reduce((a, b) => a + b, 0) / v.length, w = v.indexOf(mn);
+    o.innerHTML = `Final score = min = <b>${mn}</b> (${band(mn)}). The weakest area is <b>${AREAS[w]}</b>. ` +
+      `The mean would be ${mean.toFixed(2)} (${band(mean)}), which hides the weak area. That's why the rubric uses the minimum.`;
+  }
+  setTimeout(draw);
+};
+
+W.alarms = root => {
+  card(root, 'why per-feature drift alarms get muted', 'No feature is drifting. Every alarm below is a false alarm caused by testing many features every hour.');
+  let F = 200, p = 0.05, bonf = false;
+  const r = row(root);
+  slider(r, 'features tested', 1, 500, 1, F, x => { F = x; draw(); });
+  slider(r, 'p-value threshold', 0.001, 0.1, 0.001, p, x => { p = x; draw(); });
+  const r2 = row(root);
+  const b = btn(r2, 'Bonferroni correction: off', () => { bonf = !bonf; b.textContent = 'Bonferroni correction: ' + (bonf ? 'on' : 'off'); draw(); }, 'ghost');
+  const o = out(root);
+  function draw() {
+    const pt = bonf ? p / F : p;
+    const perHour = F * pt, anyHour = 1 - Math.pow(1 - pt, F), perWeek = perHour * 168;
+    o.innerHTML = `Per-test threshold ${pt < 0.001 ? pt.toExponential(1) : pt.toFixed(3)}. Expected false alarms: <b>${perHour.toFixed(2)} per hour</b>, <b>${Math.round(perWeek)} per week</b>. ` +
+      `Chance of at least one alarm in a given hour: <b>${(100 * anyHour).toFixed(0)}%</b>. ` +
+      (bonf ? 'Bonferroni divides the threshold by the number of tests, so the whole family has about a p chance of any false alarm per hour, at the cost of missing small real drifts.' :
+        perHour >= 1 ? 'At this rate the team mutes the channel within a week, and then there is no monitoring at all.' : '');
+  }
+  setTimeout(draw);
+};
+
+W.quiz11 = root => {
+  root.classList.add('widget');
+  H('div', { class: 'wtitle' }, '📝 Lecture 11: self-check', root);
+  H('p', { class: 'wblurb' }, 'Written for practice, not from a past exam. Answer all, then check.', root);
+  const Qs = [
+    ["What does CACE (“Changing Anything Changes Everything”) describe?", ["Retraining always changes the model registry", "Changing one input's distribution, or adding or removing a feature, can change how the model uses all the other features", "Every code change must pass CI", "Configuration files override model code"], 1, "Inputs are entangled; no feature can be changed in isolation (11.2)."],
+    ["What is the key difference between MLOps and DevOps, according to the lecture?", ["MLOps uses containers", "In MLOps, a change in incoming data, not only in source code, triggers testing and deployment", "MLOps doesn't need CI/CD", "DevOps cannot deploy models"], 1, "The repository is not the only input to an ML system (11.3)."],
+    ["You roll back the model from v2 to v1 but keep feature view v2. What happens?", ["The service crashes", "Training/serving skew: predictions are returned but are wrong, and nothing fails", "The model is retrained automatically", "Nothing, because model versioning is enough"], 1, "Feature and model versions are coupled; the failure is silent (11.4)."],
+    ["The ML Test Score of a system is computed as…", ["the mean of the four area scores", "the sum of all 28 tests", "the minimum of the four area scores", "the maximum of the four area scores"], 2, "A system is only as reliable as its weakest area (11.5)."],
+    ["Under the ML Test Score, how many points does a test earn if it is run manually and documented?", ["0", "0.5", "1", "2"], 1, "0.5 manual and documented; 1 automated and repeated (11.5)."],
+    ["Unit tests on feature functions pass, but today's batch has negative transaction amounts. What should have caught it?", ["Model validation", "Data validation on write: declared expectations checked where the data enters the system", "An A/B test", "Lineage"], 1, "Unit tests check code; data validation checks today's data (11.6)."],
+    ["Which deployment strategy is the only one that isolates a model's effect on a business KPI?", ["Blue/green", "Canary", "Shadow", "A/B testing"], 3, "Both versions run concurrently on comparable traffic; blue/green is confounded by time (11.8)."],
+    ["Why should an inference pipeline log features both before and after transformation?", ["To save storage", "Comparing the two sides is what lets you detect training/serving skew", "To speed up inference", "Because OpenTelemetry requires it"], 1, "One side alone tells you nothing (11.9)."],
+    ["Which kind of drift invalidates the model and cannot be measured without labels?", ["Covariate shift, P(X)", "Label shift, P(y)", "Concept drift, P(y | X)", "Ingestion drift"], 2, "The input-output relationship itself changed (11.10)."],
+    ["Your team runs hourly per-feature drift tests at p < 0.05 on 200 features, and no feature is drifting. About how many false alarms do you expect per hour?", ["0", "1", "10", "200"], 2, "200 × 0.05 = 10: the multiple-comparisons problem (11.10)."],
+    ["Every feature's marginal distribution looks normal, but the model degrades. What could a per-feature test miss?", ["A null column", "A unit change", "A change in the joint distribution of features", "A missing category"], 2, "Univariate tests catch gross breakage; multivariate methods watch the joint distribution (11.10)."],
+    ["The relationship between inputs and outcomes has changed. What should you do?", ["Retrain on fresh data", "Redesign: iterate on the data and features, because retraining won't fix it", "Roll back the model", "Lower the drift threshold"], 1, "Concept drift → redesign; covariate drift → retrain (11.11)."]
+  ];
+  const body = H('div', {}, Qs.map((q, i) => `<div class="q"><p><b>${i + 1}.</b> ${q[0]}</p>${q[1].map((t, j) => `<label class="opt"><input type="radio" name="q11_${i}" value="${j}"> <span>(${'abcd'[j]}) ${t}</span></label>`).join('')}<div class="muted ex" style="display:none;font-size:.88rem"></div></div>`).join(''), root);
+  const go = row(root), res = out(root);
+  btn(go, 'Check my answers', () => {
+    let sc = 0;
+    body.querySelectorAll('.q').forEach((qd, i) => {
+      const pick = qd.querySelector('input:checked'), k = Qs[i][2];
+      qd.querySelectorAll('.opt').forEach(l => { const v = +l.querySelector('input').value; l.classList.toggle('right', v === k); l.classList.toggle('wrong', !!pick && v === +pick.value && v !== k); });
+      if (pick && +pick.value === k) sc++;
+      const ex = qd.querySelector('.ex'); ex.style.display = 'block'; ex.textContent = Qs[i][3];
+    });
+    res.innerHTML = `Score: <b>${sc}/${Qs.length}</b>. ${sc >= Qs.length - 1 ? '🎉 Ready for this block.' : 'Reread the sections named in the explanations, then retake.'}`;
+  });
+  btn(go, 'Reset', () => { root.innerHTML = ''; W.quiz11(root); }, 'ghost');
 };
 </script>
 </body></html>
