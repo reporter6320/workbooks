@@ -101,7 +101,7 @@ circle.pos+text,circle.neg+text{fill:#fff!important}
 .opt.right{background:color-mix(in srgb,var(--ok) 18%,transparent);font-weight:600}
 .opt.wrong{background:color-mix(in srgb,var(--bad) 18%,transparent);text-decoration:line-through}
 .muted{color:var(--muted)}
-@media(max-width:900px){.layout{grid-template-columns:1fr}#toc{position:static;max-height:none;border-bottom:1px solid var(--line)}main{max-width:none}}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}main>table{display:block;overflow-x:auto;max-width:100%}main svg{max-width:100%;height:auto}main code{overflow-wrap:anywhere}main pre{overflow-x:auto;max-width:100%}main pre code{overflow-wrap:normal}#toc{position:static;max-height:none;border-bottom:1px solid var(--line)}main{max-width:none}}
 .gc{fill:var(--soft);stroke:none}.padcell{fill:none;stroke:var(--muted);stroke-dasharray:3 2}.outcell{fill:color-mix(in srgb,var(--c1) 30%,var(--card))}
 .gt{font:600 10px ui-monospace,monospace!important;fill:var(--fg)!important;pointer-events:none}
 .win{fill:none;stroke:var(--c2);stroke-width:3;rx:3;transition:x .08s,y .08s}
