@@ -127,6 +127,78 @@ table.mat td.hl{background:color-mix(in srgb,var(--c2) 30%,transparent)}table.ma
 </ul>
 <p><strong>How to use these notes:</strong> read one section, close the doc, and explain it out loud as if teaching a friend. Then take the quiz.</p>
 <hr />
+<h1>LECTURE 1: Introduction (28 Oct)</h1>
+<p>The course map and the basic vocabulary the later lectures build on. Most of it is expanded in Lectures 2–5; the new parts are the three AI generations, Mitchell's definition of learning, and the course's <strong>critical lens</strong> (Data Feminism). Reading: Hands-On ML Ch. 1–2, Data Feminism (introduction).</p>
+
+<h2>1.1 The course and the exam</h2>
+<p>The course is <strong>system-based</strong>: the theory of ML/DL plus the practice of building them with platforms such as TensorFlow and PyTorch. Three intended learning outcomes: <strong>ILO1</strong> explain the principles of ML/DL algorithms and apply them; <strong>ILO2</strong> design and implement scalable ML/DL systems; <strong>ILO3</strong> critically analyse ML/DL systems. Four tasks: two labs (CNN, LLM), the essay + recorded presentation (one paper at the intersection of scalable ML/DL systems and <strong>societal or environmental issues</strong>), and the project are Pass/Fail and together make LAB1 (3.0 credits); the <strong>final exam</strong> (TEN1, 4.5 credits, A–F) has <strong>questions about the lectures and the labs</strong>. The exam assesses ILO1 only, which is why it asks how and why techniques work, not about system design.</p>
+
+<h2>1.2 Three generations of AI</h2>
+<p>Computers easily solve problems that can be written as formal mathematical rules. The hard part is tasks people <strong>can't describe formally</strong> (is this a chihuahua or a muffin?). The answer is to let computers <strong>learn from experience</strong>.</p>
+<table>
+<thead><tr><th>Generation</th><th>How knowledge gets in</th><th>Limitation it fixes</th></tr></thead>
+<tbody>
+<tr><td><strong>Rule-based AI</strong></td><td>knowledge is <strong>hard-coded</strong>; the computer reasons with logical inference rules</td><td>—</td></tr>
+<tr><td><strong>Machine learning</strong></td><td>the system acquires its own knowledge: <strong>learns from data without being explicitly programmed</strong>, but on features a human designed</td><td>rules can't be written for fuzzy tasks</td></tr>
+<tr><td><strong>Deep learning</strong></td><td>ML that also <strong>learns the representation</strong> (the features) as well as the mapping from it to the output</td><td>for many tasks it's hard to know which features to extract</td></tr>
+</tbody>
+</table>
+<p><strong>Why deep learning works now:</strong> huge quantities of data, a tremendous increase in computing power, and better training algorithms.</p>
+
+<h2>1.3 What "learning" means</h2>
+<p><strong>Mitchell's definition:</strong> a program learns from <strong>experience E</strong> with respect to a class of <strong>tasks T</strong> and a <strong>performance measure P</strong> if its performance at T, measured by P, improves with E.</p>
+<table>
+<thead><tr><th>Example</th><th>T</th><th>E</th><th>P</th></tr></thead>
+<tbody>
+<tr><td>Spam filter</td><td>flag spam in new emails</td><td>labelled spam and normal emails</td><td>fraction classified correctly</td></tr>
+<tr><td>House prices (500 houses)</td><td>predict a price from living area</td><td>the dataset of areas and prices</td><td>difference between predicted and real price</td></tr>
+</tbody>
+</table>
+<p><strong>Supervised learning:</strong> the input data is <strong>labelled</strong> (spam / not spam, a stock price), split into <strong>regression</strong> (predict a number) and <strong>classification</strong> (predict a class), which is Lecture 2. <strong>Unsupervised learning:</strong> data is <strong>unlabelled</strong>; find hidden structure in it.</p>
+
+<h2>1.4 From neurons to deep networks (preview of Lectures 3–8)</h2>
+<ul>
+<li>The first artificial neuron took binary inputs and fired when more than a threshold of them were active. The <strong>linear threshold unit (LTU)</strong> takes numeric inputs, each with a weight, computes z = wᵀx and outputs step(z). The <strong>perceptron</strong> is one layer of LTUs plus a <strong>bias neuron</strong> that always outputs 1 (the x₀ = 1 trick of 2.2).</li>
+<li>An <strong>MLP</strong> has an input layer, one or more hidden layers and an output layer; a <strong>deep neural network</strong> has <strong>two or more hidden layers</strong>; it's trained with <strong>backpropagation</strong> (Lecture 3).</li>
+<li><strong>CNNs</strong> copy the visual cortex: neurons react to a <strong>limited region</strong> of the field, and higher-level neurons combine the outputs of neighbouring lower-level ones (Lecture 5).</li>
+<li><strong>RNNs:</strong> the output depends on the input <em>and</em> previous computations, so they handle sequences of arbitrary length (time series, driving) (Lecture 7).</li>
+<li><strong>Transformers and LLMs:</strong> understanding, using, fine-tuning, RAG (Lectures 7–10). <strong>MLOps</strong> builds, deploys and maintains ML systems; <strong>LLMOps</strong> applies the same practices (tracking experiments, testing quality, versioning, monitoring) to LLM apps, and also manages prompts, retrieved documents, answer reliability and token costs (Lectures 11–12).</li>
+</ul>
+
+<h2>1.5 The critical lens: Data Feminism</h2>
+<p>The course looks at ML systems through two lenses: a <strong>technical</strong> one (understand, design and deploy them) and a <strong>critical</strong> one: who controls and benefits from the infrastructure, whose labour is hidden, and what the <strong>environmental costs</strong> are (energy, water, e-waste). This is what the essay is for.</p>
+<p><strong>Why it matters:</strong></p>
+<ul>
+<li><strong>Technology is never neutral:</strong> facial recognition misidentifies women and people with darker skin more often.</li>
+<li><strong>Infrastructure embeds power relations:</strong> a few companies control most of the world's cloud, making smaller countries dependent on them.</li>
+<li><strong>Real costs are more than money:</strong> one Google data centre in the US used over a billion litres of water in a year.</li>
+</ul>
+<p><strong>Data bias in a world designed for men</strong> (from Caroline Criado Perez's <em>Invisible Women</em>): women underrepresented in clinical trials, so treatments are biased; transport planned around male commuting patterns; office temperatures and protective equipment set for men; <strong>crash-test dummies based mainly on male bodies</strong>, raising risk for women; phones sized for male hands. The common pattern: the <strong>data</strong> used to design something left a group out, and the system silently works worse for them. This is the same "wrong without crashing" failure as in 11.1, and the MSE fairness point in 2.6.</p>
+<p><strong>What Data Feminism is</strong> (D'Ignazio and Klein):</p>
+<ul>
+<li>Not only about women, not only for women, not only about gender.</li>
+<li>It's about <strong>power</strong>: data is a form of power, and power isn't distributed equally. Power shows up as <strong>structural privilege</strong> and <strong>structural oppression</strong>.</li>
+<li><strong>Intersectionality:</strong> a person's identity is made of intersecting positionalities (gender, ethnicity, class, age, disability, sexuality, religion, culture), and forces of privilege and oppression intersect in society.</li>
+<li>Definition: <strong>a way of thinking about data, both its uses and its limits, informed by direct experience, by a commitment to action, and by intersectional feminist thought.</strong></li>
+</ul>
+<p><strong>The seven principles:</strong> examine power; challenge power; elevate emotion and embodiment; rethink binaries and hierarchies; embrace pluralism; consider context; make labour visible.</p>
+<p><strong>The "who" questions</strong> to ask of any data-science project: data science <strong>by whom</strong>? <strong>For whom</strong>? With <strong>whose interests and goals</strong>?</p>
+
+<h2>1.6 Summary</h2>
+<table>
+<thead><tr><th>Concept</th><th>One-line meaning</th></tr></thead>
+<tbody>
+<tr><td>Rule-based → ML → DL</td><td>hard-coded rules → learned mapping → learned features and mapping</td></tr>
+<tr><td>Why DL now</td><td>data, compute, better algorithms</td></tr>
+<tr><td>Mitchell's T, E, P</td><td>performance at a task improves with experience</td></tr>
+<tr><td>Supervised vs unsupervised</td><td>labelled (regression/classification) vs unlabelled (structure)</td></tr>
+<tr><td>LTU / perceptron</td><td>step(wᵀx); one layer of LTUs + bias neuron</td></tr>
+<tr><td>DNN</td><td>two or more hidden layers, trained by backprop</td></tr>
+<tr><td>Critical lens</td><td>power, hidden labour, environmental cost</td></tr>
+<tr><td>Data Feminism</td><td>data is power; intersectionality; 7 principles; by/for whom</td></tr>
+</tbody>
+</table>
+<hr />
 <h1>LECTURE 2: Regression and Classification</h1>
 <h2>2.1 What linear regression is trying to do</h2>
 <p>You have m houses. For each one you know some <strong>features</strong> (living area x₁, number of bedrooms x₂) and the <strong>target</strong> (price y). You want a function that predicts the price of a house you haven't seen.</p>
