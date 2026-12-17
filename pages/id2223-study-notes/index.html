@@ -1095,6 +1095,201 @@ As p̂ → 0, the cost → ∞. So the model is strongly pushed away from confid
 </tbody>
 </table>
 <hr />
+<h1>LECTURE 9: Fine-tuning LLMs (24 Nov)</h1>
+<p>Lecture 8 used pretrained models as they are, steered by prompts. This lecture changes the model itself. It covers the three steps that turn raw text into a useful assistant, the cheap ways to fine-tune (adapters, LoRA, QLoRA), preference tuning (reward models, RLHF, DPO), and how to evaluate generated text. Reading: Hands-On LLM, Ch. 12.</p>
+
+<h2>9.1 The three training steps</h2>
+<table>
+<thead><tr><th>Step</th><th>What it does</th><th>Data</th><th>It teaches…</th></tr></thead>
+<tbody>
+<tr><td><strong>1. Language modelling (pretraining)</strong></td><td>train on massive text; objective: <strong>predict the next token</strong></td><td>huge unlabelled corpora</td><td>language and world knowledge → a <strong>base model</strong></td></tr>
+<tr><td><strong>2. Supervised fine-tuning (SFT)</strong></td><td>adapt the base model to <strong>follow instructions</strong>; still next-token prediction</td><td>instruction → response pairs</td><td>"<strong>what</strong> should I answer?"</td></tr>
+<tr><td><strong>3. Preference tuning (PT)</strong></td><td>align the model with human preferences and expected behaviour</td><td>preference data (better vs worse answers)</td><td>"<strong>which</strong> answer should I prefer?"</td></tr>
+</tbody>
+</table>
+<p><strong>Why a base model isn't enough:</strong> it was trained only to continue text, so it tends to <strong>continue a prompt rather than follow it</strong>. Ask it a question and it may write more questions instead of an answer. SFT fixes this.</p>
+
+<h2>9.2 Full fine-tuning vs parameter-efficient fine-tuning (PEFT)</h2>
+<p><strong>Full fine-tuning</strong> updates <strong>all</strong> the parameters, on a much smaller labelled dataset than pretraining (for instruction tuning, instruction data), still with next-token prediction. The model learns to follow instructions instead of merely continuing text. The problem: it is <strong>computationally expensive and slow</strong>, because every weight needs gradients and optimizer state.</p>
+<p><strong>PEFT</strong> trains only a <strong>small subset of parameters</strong> and keeps the rest frozen. The lecture covers three methods: <strong>adapters</strong>, <strong>LoRA</strong> and <strong>QLoRA</strong>.</p>
+
+<h2>9.3 Adapters</h2>
+<ul>
+<li>Add <strong>small trainable modules inside</strong> a pretrained Transformer; the original weights stay (mostly) <strong>frozen</strong>, and only the adapter parameters are trained.</li>
+<li>They're typically inserted <strong>after the attention sublayer and after the feed-forward sublayer</strong>, in <strong>every</strong> Transformer block. Together these pieces form one task-specific adapter.</li>
+<li><strong>Different adapters for different tasks</strong> on the same frozen base: e.g. adapter 1 for medical text classification, adapter 2 for named-entity recognition. You swap adapters, not models.</li>
+</ul>
+<p><strong>Bottleneck adapter</strong> (the lecture's example, hidden size 2048): <strong>down-project</strong> 2048 → 128, apply a non-linearity (ReLU) to learn a task-specific transformation in the small space, then <strong>up-project</strong> 128 → 2048. <code>reduction_factor=16</code> gives 2048 / 16 = 128.</p>
+<p><strong>In code</strong> (AdapterHub on TinyLlama-1.1B, 100 UltraChat conversations formatted with the chat template): <code>adapters.init(model)</code> only <em>enables</em> adapter support; <code>BnConfig(mh_adapter=True, output_adapter=True, reduction_factor=16, non_linearity="relu")</code> defines it (after attention, after feed-forward); <code>add_adapter</code> adds it; <strong><code>train_adapter(name)</code> is the key PEFT step: it freezes the base model and makes only the adapter trainable</strong> (check with <code>requires_grad</code>); then <code>AdapterTrainer</code> trains it.</p>
+
+<h2>9.4 LoRA: low-rank adaptation</h2>
+<p>Like adapters, LoRA trains only a few parameters. <strong>Unlike adapters, it adds no new layers.</strong> Instead it learns the <em>update</em> to existing weight matrices in a low-rank form.</p>
+<ul>
+<li>Full fine-tuning changes W directly: W → W′.</li>
+<li>LoRA keeps W <strong>frozen</strong> and learns <strong>W′ = W + ΔW, with ΔW = BA</strong>, where B and A are small. Only A and B are trained.</li>
+<li>At inference the update is <strong>added to the base weights</strong>, so there's no extra layer and no extra latency.</li>
+</ul>
+<p><strong>The lecture's arithmetic.</strong> W is 10×10 = 100 parameters. With rank r = 2: A is 2×10 (20 parameters), B is 10×2 (20 parameters), and BA is (10×2)(2×10) = 10×10, the same shape as W. Trainable parameters: <strong>40 instead of 100</strong>. For a real layer, W is 2048×2048 ≈ 4.2 M; with <strong>r = 16</strong>, A is 16×2048 and B is 2048×16, so 2 × 16 × 2048 = 65,536 parameters, about 1.6% of W. In general, a d×d matrix costs d² for full fine-tuning and 2·r·d for LoRA.</p>
+<div data-widget="lora"></div>
+<p><strong>In code</strong> (Hugging Face PEFT): <code>LoraConfig(r=16, lora_alpha=16, lora_dropout=0.05, task_type="CAUSAL_LM", target_modules=["q_proj","v_proj"])</code>. <strong>r</strong> is the rank (size of the update); <strong>lora_alpha</strong> scales the update's strength; dropout regularizes; <strong>target_modules</strong> says which linear layers get LoRA matrices: <code>q_proj</code>, <code>k_proj</code>, <code>v_proj</code> (the attention query, key and value projections), <code>o_proj</code> (attention output), or <code>"all-linear"</code>. <code>get_peft_model</code> attaches LoRA and freezes the base; <code>print_trainable_parameters()</code> shows how few are trained; <code>SFTTrainer</code> trains. Compared with adapters, the data and training loop are almost identical.</p>
+
+<h2>9.5 QLoRA: LoRA on a quantized base</h2>
+<p><strong>Quantization</strong> stores weights with fewer bits (e.g. 4-bit instead of FP32 or FP16). The model gets smaller and uses less memory, at the cost of some numerical precision: nearby values map to the same quantized value (the lecture's example: [0.121, 0.126, 0.503, −0.487] → [0.125, 0.125, 0.500, −0.500]).</p>
+<p><strong>QLoRA = LoRA + a quantized, frozen base model.</strong></p>
+<table>
+<thead><tr><th></th><th>LoRA</th><th>QLoRA</th></tr></thead>
+<tbody>
+<tr><td>Base model</td><td>frozen, normal precision</td><td>frozen, <strong>quantized</strong> (e.g. 4-bit)</td></tr>
+<tr><td>Trained</td><td>LoRA matrices</td><td>LoRA matrices</td></tr>
+<tr><td>Memory</td><td>lower than full fine-tuning</td><td><strong>even lower</strong></td></tr>
+</tbody>
+</table>
+<p><strong>In code:</strong> <code>BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.bfloat16, bnb_4bit_use_double_quant=True)</code>. <strong>NF4</strong> is a 4-bit format designed for neural-network weights; <strong>computation still runs in higher precision</strong> (bfloat16), so weights are only stored in 4 bits; <strong>double quantization</strong> also quantizes the quantization constants to save more memory. Load the model with this config, call <code>prepare_model_for_kbit_training()</code>, then attach LoRA (here <code>target_modules="all-linear"</code>) and train with <code>SFTTrainer</code> exactly as before.</p>
+
+<h2>9.6 Preference tuning: reward models and RLHF</h2>
+<p>SFT data is a prompt plus <em>the</em> desired response; it teaches the model to follow instructions. <strong>Preference tuning teaches which responses are better</strong>, using a quality judgement of the model's own outputs. Many judgements are needed, so they're automated with a <strong>reward model</strong>:</p>
+<ul>
+<li>Start from a <strong>copy of the instruction-tuned model</strong> and replace text generation with a head that outputs <strong>a single scalar score</strong>.</li>
+<li><strong>Input:</strong> prompt + a generated response. <strong>Output:</strong> one number; higher means more preferred.</li>
+<li><strong>Training:</strong> generate two responses to the same prompt; human annotators pick the one they prefer, giving a <strong>chosen</strong> and a <strong>rejected</strong> response. The reward model learns to score chosen above rejected. It is trained <strong>before</strong> the preference tuning itself.</li>
+<li>Then the LLM is tuned with reinforcement learning to maximize the reward: <strong>RLHF</strong> (reinforcement learning from human feedback) with <strong>PPO</strong> (proximal policy optimization).</li>
+</ul>
+
+<h2>9.7 DPO: preference tuning without a reward model</h2>
+<p>PPO needs a separate reward model. <strong>Direct Preference Optimization (DPO) avoids it.</strong></p>
+<ul>
+<li>Keep <strong>two copies</strong> of the LLM: a <strong>frozen reference model</strong> and a <strong>trainable model</strong>.</li>
+<li>Each training example is a <strong>prompt + chosen response + rejected response</strong>.</li>
+<li>Compare how likely each model finds the chosen vs the rejected response, and update the trainable model to make the <strong>chosen one more likely</strong> (relative to the rejected one).</li>
+<li>The <strong>reference model keeps the update from drifting too far</strong> from the starting point.</li>
+</ul>
+<table>
+<thead><tr><th></th><th>SFT</th><th>DPO</th></tr></thead>
+<tbody>
+<tr><td>Data</td><td>prompt + target answer</td><td>prompt + <strong>chosen</strong> + <strong>rejected</strong> answer</td></tr>
+<tr><td>Teaches</td><td>what to answer</td><td>which answer to prefer</td></tr>
+<tr><td>Trainer</td><td><code>SFTTrainer</code></td><td><code>DPOTrainer</code></td></tr>
+</tbody>
+</table>
+<p><strong>DPO continues training the SFT model.</strong> In the lecture's pipeline: load the 4-bit TinyLlama base, reload the <strong>saved SFT QLoRA adapter</strong> as trainable (<code>PeftModel.from_pretrained(..., is_trainable=True)</code>), and keep training that same adapter on preference pairs (<code>argilla/distilabel-intel-orca-dpo-pairs</code>). <code>DPOConfig</code> uses a much smaller learning rate (5e-6) and <strong><code>beta=0.1</code>, which controls how strongly the preferences pull the model</strong> away from the reference. Example pair: "Explain overfitting." Chosen: "learns the training data too closely and performs poorly on new data". Rejected: "has too many parameters".</p>
+
+<h2>9.8 Evaluating generative models</h2>
+<p><strong>Why it's hard:</strong> generative models do many different tasks, so <strong>one metric can't capture all capabilities</strong>; good performance on one task doesn't carry over to another; and outputs are <strong>probabilistic</strong>, so they vary between runs.</p>
+<table>
+<thead><tr><th>Metric</th><th>Measures</th><th>Orientation</th></tr></thead>
+<tbody>
+<tr><td><strong>Perplexity</strong></td><td>how well the model predicts the next token; <strong>lower = more confident</strong></td><td>needs no reference text</td></tr>
+<tr><td><strong>BLEU</strong></td><td>are the generated words also in the reference?</td><td><strong>precision</strong>-oriented</td></tr>
+<tr><td><strong>ROUGE</strong></td><td>did the generated text cover the important words of the reference?</td><td><strong>recall</strong>-oriented</td></tr>
+<tr><td><strong>BERTScore</strong></td><td>semantic similarity using embeddings</td><td>matches meaning, not exact words</td></tr>
+</tbody>
+</table>
+<p><strong>The lecture's example.</strong> Reference: "The cat is sitting on the mat." Generated: "The cat is resting on the rug." BLEU credits "The cat is" but not "resting" or "rug". ROUGE checks whether "The, cat, is, on, the" were recovered. <strong>BERTScore sees sitting ≈ resting and mat ≈ rug</strong>, so it can score well with no exact matches. <strong>Limitation of all word-level metrics:</strong> they measure similarity or prediction, not <strong>correctness, fluency, creativity or consistency</strong>. That's why Lectures 6 and 12 turn to evals, LLM-as-a-judge and human feedback.</p>
+
+<h2>9.9 Summary</h2>
+<table>
+<thead><tr><th>Concept</th><th>One-line meaning</th><th>Why it matters</th></tr></thead>
+<tbody>
+<tr><td>Pretraining → SFT → PT</td><td>next token → follow instructions → prefer better answers</td><td>base models continue text instead of answering</td></tr>
+<tr><td>Full fine-tuning</td><td>update all weights</td><td>expensive and slow</td></tr>
+<tr><td>PEFT</td><td>train a small subset, freeze the rest</td><td>adapters, LoRA, QLoRA</td></tr>
+<tr><td>Adapter</td><td>new bottleneck module after attention and FFN in each block</td><td>one swappable adapter per task</td></tr>
+<tr><td>LoRA</td><td>W′ = W + BA, W frozen, rank r</td><td>no new layers; 2rd instead of d² parameters</td></tr>
+<tr><td>QLoRA</td><td>LoRA on a 4-bit (NF4) frozen base</td><td>even lower memory; compute in bf16</td></tr>
+<tr><td>Reward model</td><td>prompt + response → one scalar</td><td>trained on chosen/rejected pairs; used by RLHF/PPO</td></tr>
+<tr><td>DPO</td><td>chosen/rejected pairs, frozen reference + trainable model</td><td>preference tuning with no reward model</td></tr>
+<tr><td>β in DPO</td><td>strength of the preference update</td><td>reference keeps the model from drifting</td></tr>
+<tr><td>BLEU / ROUGE</td><td>word overlap with a reference</td><td>precision vs recall</td></tr>
+<tr><td>Perplexity</td><td>next-token predictability</td><td>lower = more confident</td></tr>
+<tr><td>BERTScore</td><td>embedding similarity</td><td>credits synonyms</td></tr>
+</tbody>
+</table>
+<hr />
+<h1>LECTURE 10: Retrieval-Augmented Generation (27 Nov)</h1>
+<p>An LLM only knows its training data. This lecture shows how to connect it to <em>your</em> data without changing its weights: the three stages of RAG, a full LangChain implementation, and how RAG becomes one tool among many for an <strong>agent</strong>. Reading: <em>Unlocking Data with Generative AI and RAG</em> (Bourne), Ch. 1–4.</p>
+
+<h2>10.1 What RAG is, and RAG vs fine-tuning</h2>
+<p>LLMs don't know <strong>private, recent or specialized</strong> information that wasn't in their training data. <strong>RAG connects external data to the LLM</strong> (company documents, customer information, product and service data, internal knowledge), so answers become relevant and organization-specific.</p>
+<table>
+<thead><tr><th></th><th>Fine-tuning (Lecture 9)</th><th>RAG</th></tr></thead>
+<tbody>
+<tr><td>Model weights</td><td><strong>changed</strong></td><td><strong>not changed</strong></td></tr>
+<tr><td>Best for</td><td>new <strong>behaviour, style</strong> or specialized tasks</td><td>private, recent or <strong>factual information</strong></td></tr>
+<tr><td>Updating</td><td>more permanent; usually more expensive</td><td>easy: update the documents, no retraining; usually cheaper</td></tr>
+</tbody>
+</table>
+<p>Rule of thumb: <strong>fine-tune to change how the model behaves; use RAG to change what it knows.</strong> (Lecture 12 adds the cost angle: RAG saves development cost, fine-tuning saves inference cost.)</p>
+<p><strong>Vectors (embeddings)</strong> are numerical representations that capture meaning. RAG embeds both the documents and the user's query, and <strong>similar vectors mean relevant content</strong>. The vectors live in a <strong>vector store</strong>.</p>
+
+<h2>10.2 The three stages</h2>
+<table>
+<thead><tr><th>Stage</th><th>When</th><th>What happens</th></tr></thead>
+<tbody>
+<tr><td><strong>1. Indexing</strong></td><td>before any question; usually <strong>offline</strong></td><td>convert documents into vectors and store them in a vector database</td></tr>
+<tr><td><strong>2. Retrieval</strong></td><td>per question</td><td>embed the question; find the most similar chunks</td></tr>
+<tr><td><strong>3. Generation</strong></td><td>per question</td><td>give the question + retrieved chunks to the LLM; it answers from that information</td></tr>
+</tbody>
+</table>
+<p>Retrieval and generation are separate stages but are usually combined in <strong>one chain</strong> in code. Note the parallel with Lecture 6: indexing is a <strong>feature pipeline</strong> (it writes embeddings), and retrieval + generation is the <strong>inference pipeline</strong>.</p>
+
+<h2>10.3 Indexing in four steps</h2>
+<ol>
+<li><strong>Load:</strong> a document loader extracts the useful content from the source (web pages, PDFs…) into Document objects (text + metadata such as the source URL). In the lab, <code>WebBaseLoader</code> fetches a page and BeautifulSoup's <code>SoupStrainer</code> keeps only the post's title, header and content.</li>
+<li><strong>Split:</strong> documents are too long to embed whole, so cut them into <strong>chunks</strong>. <code>RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)</code>: up to ~1000 characters per chunk, splitting along text structure, with <strong>200 characters shared between neighbouring chunks</strong> so a sentence cut at a boundary still appears whole in one of them.</li>
+<li><strong>Embed:</strong> each chunk → a vector with an embedding model (here <code>sentence-transformers/all-MiniLM-L6-v2</code>). Similar content → similar vectors.</li>
+<li><strong>Store:</strong> chunks and vectors go into a vector store (<strong>Chroma</strong>), each vector linked to its original text.</li>
+</ol>
+<p>Finally <code>retriever = vectorstore.as_retriever()</code>. The retriever is only <em>prepared</em> here; it searches when a query arrives. Its job: <strong>embed the query, find similar vectors, return the most relevant documents.</strong></p>
+<p><strong>Why chunking is a trade-off</strong> (a likely "why" question): chunks too large dilute the embedding with unrelated content and waste prompt space; chunks too small lose context. Overlap protects against cutting an idea in half.</p>
+
+<h2>10.4 Retrieval and generation</h2>
+<p>Question → embed it (with the <strong>same embedding model</strong> used for indexing, or the vectors aren't comparable) → similarity search → top chunks become the <strong>context</strong> → a prompt combines context and question → the LLM answers.</p>
+<p><strong>The prompt template</strong> has placeholders filled at run time. The lecture's manual template: <em>"You are an assistant for question-answering tasks. Use the retrieved context to answer the question. If you don't know the answer, say that you don't know. Question: {question} Context: {context} Answer:"</em>. The "say you don't know" line is what keeps the model grounded instead of inventing an answer. You can also pull a ready-made template from the LangChain hub.</p>
+<p><strong><code>format_docs</code></strong>: the retriever returns a list of Document objects (text + metadata), which a prompt can't use directly, so this joins their <code>page_content</code> into one context string.</p>
+<p><strong>The chain in LCEL</strong> (LangChain Expression Language, where <code>|</code> pipes one step into the next):</p>
+<pre><code>rag_chain = (
+    {"context": retriever | format_docs, "question": RunnablePassthrough()}
+    | prompt | llm | StrOutputParser()
+)
+rag_chain.invoke("What are the advantages of using RAG?")</code></pre>
+<ul>
+<li><code>retriever | format_docs</code>: find relevant chunks and turn them into context text.</li>
+<li><code>RunnablePassthrough()</code>: pass the user's question through unchanged.</li>
+<li><code>prompt</code>: fill the template; <code>llm</code>: generate (here <code>gpt-4o-mini</code> at temperature 0, for repeatable answers); <code>StrOutputParser()</code>: return plain text.</li>
+</ul>
+
+<h2>10.5 From RAG to agents</h2>
+<p>In RAG the workflow is <strong>fixed</strong>: every question goes retrieve → build prompt → call LLM → answer. The LLM writes the answer but <strong>doesn't decide the workflow</strong>. But some questions need something else: web search, a database query, a calculator, an API call, a follow-up question, or more retrieval.</p>
+<p><strong>An agent uses an LLM to decide what action to take.</strong> It can call external tools, observe the result, and decide what to do next, repeating until the task is done: question → LLM decides → choose tool → observe result → decide again → final answer.</p>
+<table>
+<thead><tr><th></th><th>RAG</th><th>Agent</th></tr></thead>
+<tbody>
+<tr><td>Workflow</td><td><strong>fixed path</strong></td><td><strong>dynamic path</strong></td></tr>
+<tr><td>Retrieval</td><td>always happens</td><td>the LLM decides whether it's needed</td></tr>
+<tr><td>Tools</td><td>one retriever</td><td>chooses among several</td></tr>
+<tr><td>Steps</td><td>one pass</td><td>can take several steps</td></tr>
+</tbody>
+</table>
+<p><strong>RAG can become a tool for an agent</strong>: the retriever is one tool next to web search, a database and a calculator, and the agent decides when to use it. This is exactly Jim's picture in 6.9 (RAG as a tool called over MCP).</p>
+<p><strong>The lab's agent:</strong> two plain Python functions become tools, <code>search_knowledge_base(query)</code> (calls the retriever) and <code>calculator(a, b, operation)</code>. <code>create_agent(model=llm, tools=tools, system_prompt=...)</code>, where the system prompt says when to use each tool (and to always use the calculator for arithmetic, since LLMs are unreliable at it). Three test questions: one needs only RAG; "What is 25% of 1200?" needs only the calculator; one needs <strong>both</strong> (an advantage of RAG from the knowledge base, then 25% of 1200 = 300). Printing the messages shows the trace: HumanMessage → AIMessage (tool call: search_knowledge_base) → ToolMessage (retrieved text) → AIMessage (tool call: calculator) → ToolMessage (300) → AIMessage (final answer). These traces are what Lecture 6's evals score.</p>
+
+<h2>10.6 Summary</h2>
+<table>
+<thead><tr><th>Concept</th><th>One-line meaning</th><th>Why it matters</th></tr></thead>
+<tbody>
+<tr><td>RAG</td><td>retrieve relevant chunks, put them in the prompt</td><td>private, recent, specialized knowledge without retraining</td></tr>
+<tr><td>RAG vs fine-tuning</td><td>changes what it knows vs how it behaves</td><td>RAG: no weight change, easy to update</td></tr>
+<tr><td>Indexing</td><td>load → split → embed → store (offline)</td><td>makes data fast to search</td></tr>
+<tr><td>Chunk size / overlap</td><td>1000 / 200 characters</td><td>fit the embedder; don't cut ideas in half</td></tr>
+<tr><td>Vector store</td><td>chunks + embeddings (Chroma)</td><td>similarity search</td></tr>
+<tr><td>Retriever</td><td>embed query → similar vectors → documents</td><td>same embedding model as indexing</td></tr>
+<tr><td>Prompt template</td><td>{question} + {context}, "say you don't know"</td><td>grounds the answer</td></tr>
+<tr><td>LCEL chain</td><td>retriever | format_docs → prompt → llm → parser</td><td>retrieval + generation in one call</td></tr>
+<tr><td>Agent</td><td>LLM chooses tools in a loop</td><td>dynamic path vs RAG's fixed path</td></tr>
+<tr><td>RAG as a tool</td><td>the retriever is one of the agent's tools</td><td>agent decides when to retrieve</td></tr>
+</tbody>
+</table>
+<hr />
 <h1>LECTURE 11: MLOps (Ahmad Al-Shishtawy, 3 Dec)</h1>
 <p>Lecture 6 showed the <em>shape</em> of an ML system (feature, training and inference pipelines). This lecture is about keeping that system <strong>correct over time</strong>: why ML systems decay, what to test, how to version, ship and monitor, and what to do when the world changes. It finishes the job of four of Jim Dowling's twelve fallacies from 6.11 (numbers 7, 8 and 9 here, and 12 next lecture). These topics are behind several exam questions: feature tests, lineage, drift, and retrain versus redesign.</p>
 
@@ -1401,7 +1596,7 @@ def test_zscore_centers_and_scales():
 
 <h2>12.8 RAG and vector databases</h2>
 <p><strong>The problem RAG solves:</strong> an LLM can't know anything after its training cut-off, or anything private. RAG <strong>injects relevant information from external sources into the prompt</strong> at query time.</p>
-<p><strong>How it works (the Q&amp;A-bot blueprint):</strong></p>
+<p><strong>How it works (the Q&amp;A-bot blueprint; Lecture 10 builds it step by step):</strong></p>
 <ol>
 <li><strong>Offline:</strong> split the source documents into chunks, turn each chunk into an <strong>embedding</strong>, and store them in a vector database.</li>
 <li>The user asks a question, and the question is embedded with the <em>same</em> embedding model.</li>
@@ -1421,7 +1616,7 @@ def test_zscore_centers_and_scales():
 <p><strong>A vector database</strong> is a scalable production service that stores vectors (often with metadata), offers a <code>query()</code> that returns the vectors most similar to a query vector (optionally with hard filters or keyword search), and supports full <strong>CRUD</strong> so documents can be added, changed or deleted without rebuilding the whole index. Uses: RAG, semantic search, recommendations, anomaly detection.</p>
 
 <h2>12.9 Fine-tuning and pre-training from scratch</h2>
-<p><strong>Fine-tuning</strong> adapts a pre-trained LLM on a comparatively small domain- or task-specific dataset. (The slide says only a small number of weights are updated. That is true of parameter-efficient methods such as LoRA; full fine-tuning updates all of them.) Two common forms:</p>
+<p><strong>Fine-tuning</strong> adapts a pre-trained LLM on a comparatively small domain- or task-specific dataset. (The slide says only a small number of weights are updated. That is true of parameter-efficient methods such as LoRA (9.2–9.5); full fine-tuning updates all of them.) Two common forms:</p>
 <ul>
 <li><strong>Supervised instruction fine-tuning:</strong> continue training on <strong>input-output example pairs</strong>, typically thousands. Teaches a new task, e.g. question answering in your domain.</li>
 <li><strong>Continued pre-training:</strong> continue the <em>same</em> next-token pre-training on <strong>unlabelled domain text</strong>, with no input-output pairs. Use it when the model must learn <strong>new vocabulary or a new language</strong>, e.g. code completion for an obscure programming language.</li>
@@ -1504,6 +1699,11 @@ def test_zscore_centers_and_scales():
 <p>These are not past-exam questions. They're written in the same "why does X exist" style to test Lectures 6–8. Closed book, then read the explanations for the ones you missed.</p>
 <div data-widget="quiz678"></div>
 <hr />
+<h1>Lectures 9–10 check</h1>
+<h2>Practice questions on fine-tuning and RAG</h2>
+<p>Not past-exam questions: written in the exam's "why does X exist" style to test Lectures 9 and 10. Closed book, then read the explanations for the ones you missed.</p>
+<div data-widget="quiz910"></div>
+<hr />
 <h1>Lecture 11 check</h1>
 <h2>Practice questions on MLOps</h2>
 <p>Not past-exam questions: written in the exam's "why does X exist" style to test Lecture 11. Closed book, then read the explanations for the ones you missed.</p>
@@ -1519,7 +1719,7 @@ def test_zscore_centers_and_scales():
 <div data-widget="quiz"></div>
 
 <h2>Later topics on the exams (detailed notes come when those lectures are uploaded)</h2>
-<p class="muted">Transformers are Lecture 7; feature stores, pipelines, event time and time travel are Lecture 6; testing, lineage, drift and retrain-vs-redesign are Lecture 11; RAG, fine-tuning and LLM evaluation in production are Lecture 12. What remains:</p>
+<p class="muted">Transformers are Lecture 7; feature stores, pipelines, event time and time travel are Lecture 6; testing, lineage, drift and retrain-vs-redesign are Lecture 11; fine-tuning is Lecture 9, RAG and agents Lecture 10, and running them in production Lecture 12. What remains:</p>
 <ul>
 <li><strong>Guardrails</strong> (covered in 8.10; the Lecture 12 slides add nothing on them): filters that block harmful or invalid outputs at runtime.</li>
 <li><strong>Hyperparameter tuning:</strong> successive halving (SHA) gives many configurations a small budget, then keeps the best half and doubles their budget. But you must choose many configurations with little budget each, or few with more. HyperBand runs SHA with <strong>several such trade-offs</strong> and covers both.</li>
@@ -2391,6 +2591,54 @@ W.alarms = root => {
         perHour >= 1 ? 'At this rate the team mutes the channel within a week, and then there is no monitoring at all.' : '');
   }
   setTimeout(draw);
+};
+
+W.lora = root => {
+  card(root, 'LoRA parameter count', 'One d×d weight matrix. Full fine-tuning trains all d² entries; LoRA trains A (r×d) and B (d×r), so 2·r·d.');
+  let d = 2048, r = 16;
+  const rw = row(root);
+  slider(rw, 'hidden size d', 10, 8192, 2, d, x => { d = x; draw(); });
+  slider(rw, 'rank r', 1, 128, 1, r, x => { r = x; draw(); });
+  const o = out(root);
+  function draw() {
+    const full = d * d, lo = 2 * r * d;
+    o.innerHTML = `Full: <b>${full.toLocaleString()}</b> trainable. LoRA: <b>${lo.toLocaleString()}</b> trainable (A ${r}×${d}, B ${d}×${r}), which is <b>${(100 * lo / full).toFixed(2)}%</b> of full. ` +
+      (lo >= full ? 'At this rank LoRA saves nothing: r must be much smaller than d/2.' : 'BA still has shape ' + d + '×' + d + ', so it can be added to W after training at no inference cost.');
+  }
+  setTimeout(draw);
+};
+
+W.quiz910 = root => {
+  root.classList.add('widget');
+  H('div', { class: 'wtitle' }, '📝 Lectures 9–10: self-check', root);
+  H('p', { class: 'wblurb' }, 'Written for practice, not from a past exam. Answer all, then check.', root);
+  const Qs = [
+    ["Why does a pretrained base model often fail to answer a question directly?", ["It has too few parameters", "It was trained only to predict the next token, so it continues the prompt instead of following it", "It has no tokenizer", "It was trained with DPO"], 1, "SFT is what teaches instruction following (9.1)."],
+    ["What does supervised fine-tuning teach, compared with preference tuning?", ["SFT: which answer to prefer; PT: what to answer", "SFT: what to answer; PT: which answer to prefer", "Both teach next-token prediction only", "SFT changes the tokenizer"], 1, "The lecture's one-liners (9.1)."],
+    ["What is the main motivation for PEFT methods?", ["Higher accuracy than full fine-tuning", "Full fine-tuning is expensive and slow; PEFT trains only a small subset of parameters", "They remove the need for data", "They make inference faster than the base model"], 1, "Freeze most weights, train few (9.2)."],
+    ["How does LoRA differ from adapters?", ["LoRA adds new layers; adapters don't", "LoRA adds no new layers; it learns a low-rank update BA to existing weight matrices", "LoRA updates all weights", "LoRA needs a reward model"], 1, "W′ = W + BA with W frozen (9.4)."],
+    ["A 10×10 weight matrix gets a rank-2 LoRA update. How many trainable parameters?", ["100", "20", "40", "4"], 2, "A is 2×10 and B is 10×2: 20 + 20 = 40 (9.4)."],
+    ["What does QLoRA add to LoRA?", ["A reward model", "A quantized (e.g. 4-bit) frozen base model, for even lower memory", "More trainable layers", "Retrieval"], 1, "Weights are stored in 4-bit NF4; computation runs in bf16 (9.5)."],
+    ["What does DPO remove compared with RLHF using PPO?", ["The preference data", "The separate reward model", "The reference model", "The SFT step"], 1, "DPO learns directly from chosen/rejected pairs, with a frozen reference model (9.7)."],
+    ["In DPO, what is the frozen reference model for?", ["Generating the rejected answers", "Keeping the trainable model from drifting too far from where it started", "Scoring responses with a scalar", "Retrieving documents"], 1, "β sets how strongly preferences pull against it (9.7)."],
+    ["Generated: “The cat is resting on the rug.” Reference: “The cat is sitting on the mat.” Which metric can still score this well?", ["BLEU", "ROUGE", "BERTScore", "Exact match"], 2, "Embeddings see sitting ≈ resting and mat ≈ rug (9.8)."],
+    ["A company's product catalogue changes daily and the chatbot must answer from it. Best fit?", ["Fine-tune nightly", "RAG: update the documents, no retraining", "Pre-train a new model", "Raise the temperature"], 1, "RAG suits private, recent, factual information (10.1)."],
+    ["Why do RAG pipelines split documents into overlapping chunks?", ["To reduce the number of documents", "Long documents are too long to embed well, and overlap keeps ideas cut at a boundary whole in one chunk", "To encrypt them", "Because Chroma requires 1000-character chunks"], 1, "chunk_size=1000, chunk_overlap=200 (10.3)."],
+    ["What is the key difference between a RAG pipeline and an agent?", ["Agents can't use retrieval", "RAG follows a fixed path; an agent's LLM decides which tools to call, and whether to retrieve at all", "RAG needs no LLM", "Agents don't use prompts"], 1, "And RAG can become one of the agent's tools (10.5)."]
+  ];
+  const body = H('div', {}, Qs.map((q, i) => `<div class="q"><p><b>${i + 1}.</b> ${q[0]}</p>${q[1].map((t, j) => `<label class="opt"><input type="radio" name="q910_${i}" value="${j}"> <span>(${'abcd'[j]}) ${t}</span></label>`).join('')}<div class="muted ex" style="display:none;font-size:.88rem"></div></div>`).join(''), root);
+  const go = row(root), res = out(root);
+  btn(go, 'Check my answers', () => {
+    let sc = 0;
+    body.querySelectorAll('.q').forEach((qd, i) => {
+      const pick = qd.querySelector('input:checked'), k = Qs[i][2];
+      qd.querySelectorAll('.opt').forEach(l => { const v = +l.querySelector('input').value; l.classList.toggle('right', v === k); l.classList.toggle('wrong', !!pick && v === +pick.value && v !== k); });
+      if (pick && +pick.value === k) sc++;
+      const ex = qd.querySelector('.ex'); ex.style.display = 'block'; ex.textContent = Qs[i][3];
+    });
+    res.innerHTML = `Score: <b>${sc}/${Qs.length}</b>. ${sc >= Qs.length - 1 ? '🎉 Ready for this block.' : 'Reread the sections named in the explanations, then retake.'}`;
+  });
+  btn(go, 'Reset', () => { root.innerHTML = ''; W.quiz910(root); }, 'ghost');
 };
 
 W.quiz11 = root => {
