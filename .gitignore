@@ -1,2 +1,5 @@
 _site/
 __pycache__/
+_site/
+.wrangler/
+node_modules/
