@@ -1270,7 +1270,7 @@ def test_zscore_centers_and_scales():
 <tr><td>7. "MLOps is just DevOps for ML"</td><td>data is an input, so changes arrive without a commit</td></tr>
 <tr><td>8. "Versioning models is enough"</td><td>feature and model versions are coupled; skew fails silently</td></tr>
 <tr><td>9. "No need for data versioning"</td><td>debugging, reproducibility and traceability all require it</td></tr>
-<tr><td>12. "LLMOps is not MLOps"</td><td>next lecture</td></tr>
+<tr><td>12. "LLMOps is not MLOps"</td><td>LLMOps is MLOps plus new components: prompts, RAG, fine-tuning, API governance, GPUs, human-feedback evals (12.5)</td></tr>
 </tbody>
 </table>
 <p><strong>What to do with this:</strong> score something you've built against the ML Test Score (expect 0); find your weakest area, because that minimum <em>is</em> your score; refactor one feature transformation into a function and write one test.</p>
@@ -1299,6 +1299,206 @@ def test_zscore_centers_and_scales():
 </tbody>
 </table>
 <hr />
+<h1>LECTURE 12: LLMOps (Zainab Abbas, Databricks, 8 Dec)</h1>
+<p>Lecture 11 ended by saying fallacy 12 ("LLMOps is not MLOps") would come next. This lecture is two Databricks decks, <em>MLOps on Databricks</em> and <em>LLMOps on Databricks</em>. The first shows how one vendor platform packages Lecture 11's ideas: environments, deployment patterns, a catalog with lineage, serving and monitoring. The second goes through what really changes with LLMs. <strong>Its answer to fallacy 12:</strong> the structure of MLOps stays the same, and LLMs add new parts (prompts, RAG and vector databases, fine-tuning, API governance, GPUs, human-feedback evals). The product names (Unity Catalog, Lakehouse Monitoring and so on) are unlikely exam material. The ideas behind them (deploy code vs deploy models, the LLM continuum, why LLM evaluation is hard) are what to learn.</p>
+
+<h2>12.1 What MLOps is, in Databricks' words</h2>
+<p><strong>MLOps is the set of processes and automation for managing data, code and models, to improve the performance, stability and long-term efficiency of ML systems.</strong> The slogan is <strong>MLOps = DataOps + DevOps + ModelOps</strong>: three kinds of asset, each with its own way of changing. This is Lecture 11's fallacy 7 in a formula: DevOps alone covers only the code.</p>
+<p><strong>Why bother?</strong> To <strong>reduce risk</strong>, both technical (poorly performing models, fragile infrastructure) and compliance (breaking regulation or company policy). And to <strong>improve long-term efficiency through automation</strong>: deliver models to production faster, catch errors before production, and avoid slow manual steps.</p>
+<p><strong>Five roles</strong> across the workflow (data preparation → EDA → feature engineering → training → validation → deployment → monitoring, with monitoring feeding back to feature engineering):</p>
+<ul>
+<li><strong>Data engineer:</strong> builds the data pipelines.</li>
+<li><strong>Data scientist:</strong> translates the business problem, then trains and tunes the model.</li>
+<li><strong>ML engineer:</strong> deploys the model to production and runs it (validation onward).</li>
+<li><strong>Data governance officer:</strong> responsible for governance and compliance across the <em>whole</em> workflow.</li>
+<li><strong>Business stakeholder:</strong> responsible for the business value of the solution.</li>
+</ul>
+<p><strong>Four guiding principles:</strong> always keep the business goals in mind; take a <strong>data-centric</strong> approach to ML; implement MLOps in a <strong>modular</strong> way; and <strong>let process guide automation</strong> (decide how work should flow first, then automate it, not the other way round).</p>
+
+<h2>12.2 Development, staging and production</h2>
+<p>ML has three kinds of asset, <strong>code, data and models</strong>, and each must be <strong>developed</strong> (in dev), <strong>tested</strong> (in staging) and <strong>deployed</strong> (in production). The three environments differ along two axes:</p>
+<table>
+<thead><tr><th></th><th>dev</th><th>staging</th><th>prod</th></tr></thead>
+<tbody>
+<tr><td>Trust, quality and testing</td><td>low</td><td>medium</td><td>high</td></tr>
+<tr><td>Openness of access</td><td>open</td><td>more restricted</td><td>locked down</td></tr>
+</tbody>
+</table>
+<p><strong>Model and code lifecycles often run asynchronously.</strong> A weekly fraud model gets a <em>new model every week with no code change</em> (retrained on fresh data). A computer-vision model, or a fine-tuned LLM, may get a <em>code change with no new model</em> (training is expensive, so you keep the weights and change the code around them). This is why "a new version" can mean two different things, and why the two have to be versioned separately.</p>
+
+<h2>12.3 Two deployment patterns: deploy models vs deploy code</h2>
+<table>
+<thead><tr><th>Pattern</th><th>What moves dev → staging → prod</th><th>Where the production model is trained</th></tr></thead>
+<tbody>
+<tr><td><strong>Deploy models</strong></td><td>the trained <strong>model artifact</strong></td><td>in dev; staging and prod just receive the model</td></tr>
+<tr><td><strong>Deploy code</strong> (Databricks' recommendation)</td><td>the <strong>training code</strong></td><td>in each environment; prod trains on prod data</td></tr>
+</tbody>
+</table>
+<p><strong>Deploy-code process:</strong> in dev, write the training code and the ancillary code (inference, monitoring) and promote them. In staging, test the training code <strong>on a subset of data</strong> and test the ancillary code, then promote. In prod, <strong>train on production data</strong>, test the model, then deploy the model and the ancillary code. This is the same idea as Lecture 11's "migrate code, not assets" (11.8).</p>
+<table>
+<thead><tr><th>Deploy code: what you get</th><th></th></tr></thead>
+<tbody>
+<tr><td>↑ Automation</td><td>automated retraining works in a locked-down prod environment</td></tr>
+<tr><td>↑ Data access control</td><td>only prod needs read access to prod training data</td></tr>
+<tr><td>↑ Reproducible models</td><td>engineering controls the training environment</td></tr>
+<tr><td>↑ Large projects</td><td>forces modular code and iterative testing</td></tr>
+<tr><td>↓ Data-science familiarity</td><td>data scientists must write modular code and hand it to engineers</td></tr>
+<tr><td>↓ Engineering setup</td><td>needs CI/CD for unit and integration tests, even for one-off models</td></tr>
+</tbody>
+</table>
+<p><strong>When is deploy models better?</strong> When training is so expensive that you do it once, such as a large fine-tuned LLM. Training it again in each environment would cost too much, so the artifact itself is promoted.</p>
+
+<h2>12.4 The platform pieces (and the Lecture 6 and 11 ideas they implement)</h2>
+<table>
+<thead><tr><th>Databricks piece</th><th>What it does</th><th>Course idea</th></tr></thead>
+<tbody>
+<tr><td><strong>Unity Catalog</strong></td><td>one governance layer for data <em>and</em> AI assets: central access control, auditing, lineage, discovery</td><td>lineage and governance (11.7)</td></tr>
+<tr><td>Feature engineering in UC</td><td>any table with a primary key (plus a timestamp key) can be a feature table for training and serving; shared across workspaces with lineage</td><td>feature store (6.3)</td></tr>
+<tr><td>Models in UC</td><td>the whole model lifecycle and its lineage, shared across workspaces</td><td>model registry</td></tr>
+<tr><td><strong>Model Serving</strong></td><td>serverless real-time endpoints (REST API), CPU or GPU, automatic feature and vector lookups; several models behind one endpoint for <strong>A/B tests and canaries</strong></td><td>inference pipeline (6.8), shipping (11.8)</td></tr>
+<tr><td><strong>Inference tables</strong></td><td>every request and response is logged to a table</td><td>what to log (11.9)</td></tr>
+<tr><td><strong>Lakehouse Monitoring</strong></td><td>computes profile and drift metrics on tables incrementally, with custom SQL metrics and an auto-generated dashboard</td><td>drift monitoring (11.10)</td></tr>
+</tbody>
+</table>
+<p><strong>Inference tables have four uses:</strong> as the <strong>retraining dataset</strong> for the next model, for <strong>quality monitoring</strong> of production data and models, for <strong>diagnosing</strong> suspicious predictions, and to build a set of <strong>mislabelled examples to relabel</strong>.</p>
+<p><strong>Unity Catalog naming:</strong> a <em>catalog</em> contains <em>schemas</em>, which contain tables, volumes (governed non-tabular files), functions (SQL/Python UDFs) and registered models. A table is named in three levels: <code>&lt;catalog&gt;.&lt;schema&gt;.&lt;table&gt;</code>. A <strong>registered model</strong> has numbered <strong>versions</strong> (each new registration increments the number) and <strong>aliases</strong>: mutable names such as <em>Champion</em> or <em>Challenger</em> that point to one version. Deployment loads "the Champion", and promoting a model means moving the alias. The recommended layout is <strong>one catalog per environment</strong> (dev, staging, prod) with the <strong>same schemas inside each</strong> (bronze/silver/gold data layers plus one schema per project, e.g. <code>prod.fraud_detection.fraud_clf</code>).</p>
+<p><strong>Reference architecture.</strong> In <em>dev</em>, data scientists read prod data (read-only), do EDA, train, evaluate and validate (compliance and pre-deployment checks), log runs to MLflow and register models in the dev catalog, then commit code to a dev branch. <em>Staging</em> runs unit and integration tests on that code. <em>Production</em> runs the same code from a release branch: training, validation, deployment and monitoring jobs. The Databricks MLOps Stack is a template that sets this up following the deploy-code pattern.</p>
+
+<h2>12.5 What changes with LLMs</h2>
+<table>
+<thead><tr><th>Property of LLMs</th><th>What it changes in MLOps</th></tr></thead>
+<tbody>
+<tr><td>They come in many forms: paid APIs, off-the-shelf open-source models, fine-tuned models, custom pre-trained models</td><td><strong>incremental development</strong>: start from an API and move toward custom models only if needed</td></tr>
+<tr><td>Their input is a natural-language prompt that can be engineered</td><td>designing test templates for prompts becomes part of development; what gets packaged and promoted may be a <strong>pipeline</strong> (prompt + retrieval + model) rather than a model</td></tr>
+<tr><td>Prompts can carry examples and context</td><td>serving needs external tools such as a <strong>vector database</strong> to find relevant context</td></tr>
+<tr><td>Many models are reached through third-party APIs</td><td><strong>API governance</strong>: a central place to manage providers, so you can switch between them</td></tr>
+<tr><td>They are huge (gigabytes to hundreds of gigabytes)</td><td>serving needs <strong>GPUs</strong>, and fast storage if models are loaded dynamically</td></tr>
+<tr><td>There is often no single right answer, so traditional metrics don't work</td><td><strong>human feedback</strong> is needed for testing and monitoring, and is fed back into future fine-tuning</td></tr>
+</tbody>
+</table>
+<p><strong>What stays the same:</strong> separate dev, staging and prod; git and the model registry as the way to promote things; the data architecture; existing CI/CD; and the modular structure with training and inference pipelines. <strong>So fallacy 12 is answered: LLMOps <em>is</em> MLOps, with some new components.</strong> Jim made the same point in 6.11: an agent is just an inference pipeline with logs and evals.</p>
+
+<h2>12.6 Prompt engineering</h2>
+<p><strong>Prompt engineering</strong> means adjusting the text given to an LLM to get more accurate or relevant answers (Lecture 8 covered the techniques). Three LLMOps points:</p>
+<ol>
+<li><strong>Prompts are model-specific.</strong> The same prompt gives different outputs on different models, so switching models means re-testing your prompts.</li>
+<li><strong>Go from simple to complex:</strong> first <em>track</em> queries and responses (MLflow), then <em>templatize</em> prompts (LangChain, LlamaIndex), then <em>automate</em> prompt development (DSPy).</li>
+<li><strong>General tips:</strong> clear and concise prompts with instruction, context, input and output format; give examples (few-shot); tell the model how to behave ("admit when you don't know"); ask it to think step by step; defend against <strong>prompt hacking</strong> (injection).</li>
+</ol>
+
+<h2>12.7 The LLM continuum: how to use your own data</h2>
+<p>Prompt engineering isn't enough when you need domain knowledge or frequently updated data. There are four ways to bring in your own data, ordered by cost:</p>
+<table>
+<thead><tr><th>Method</th><th>What it is</th><th>Data needed</th><th>Training time</th><th>Advantage</th><th>Drawback</th></tr></thead>
+<tbody>
+<tr><td><strong>Prompt engineering</strong></td><td>crafted prompts guide the model</td><td>none</td><td>none</td><td>fast, cheap, no training</td><td>less control than fine-tuning</td></tr>
+<tr><td><strong>RAG</strong></td><td>LLM + retrieval from an external knowledge base</td><td>a knowledge base, e.g. a vector database</td><td>moderate (computing embeddings)</td><td>context updated dynamically; better accuracy</td><td>much longer prompts and more inference compute</td></tr>
+<tr><td><strong>Fine-tuning</strong></td><td>adapt a pre-trained LLM to a domain or task</td><td>thousands of domain or instruction examples</td><td>moderate to long</td><td>granular control, high specialization</td><td>needs labelled data; compute cost</td></tr>
+<tr><td><strong>Pre-training</strong></td><td>train an LLM from scratch</td><td>billions to trillions of tokens</td><td>days to many weeks</td><td>maximum control</td><td>extremely resource-intensive</td></tr>
+</tbody>
+</table>
+<p>The methods <strong>aren't mutually exclusive</strong> (RAG with a fine-tuned model is common). <strong>Start simple, create a baseline, iterate.</strong> The choice depends on the volume and quality of your data, the required response time, the compute available, and the domain.</p>
+
+<h2>12.8 RAG and vector databases</h2>
+<p><strong>The problem RAG solves:</strong> an LLM can't know anything after its training cut-off, or anything private. RAG <strong>injects relevant information from external sources into the prompt</strong> at query time.</p>
+<p><strong>How it works (the Q&amp;A-bot blueprint):</strong></p>
+<ol>
+<li><strong>Offline:</strong> split the source documents into chunks, turn each chunk into an <strong>embedding</strong>, and store them in a vector database.</li>
+<li>The user asks a question, and the question is embedded with the <em>same</em> embedding model.</li>
+<li><strong>Vector similarity search</strong> returns the most similar chunks.</li>
+<li>A <strong>prompt template</strong> ("Respond to Q based on D: relevant docs, question") combines them, and the LLM generates the answer.</li>
+</ol>
+<table>
+<thead><tr><th>Benefit</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>LLM as a reasoning engine, not a static artifact</td><td>answers draw on current external data, not only on training data</td></tr>
+<tr><td>Fewer hallucinations</td><td>the answer is <strong>grounded</strong> in retrieved documents</td></tr>
+<tr><td>Domain-specific context</td><td>works over proprietary or specialist data</td></tr>
+<tr><td>Cost-effective</td><td>an alternative to fine-tuning, good when data changes often</td></tr>
+</tbody>
+</table>
+<p><strong>Remember the trade-off: RAG reduces development time and cost; fine-tuning reduces inference time and cost.</strong> RAG makes every prompt longer; a fine-tuned model already "knows" the domain, so its prompts can be short.</p>
+<p><strong>A vector database</strong> is a scalable production service that stores vectors (often with metadata), offers a <code>query()</code> that returns the vectors most similar to a query vector (optionally with hard filters or keyword search), and supports full <strong>CRUD</strong> so documents can be added, changed or deleted without rebuilding the whole index. Uses: RAG, semantic search, recommendations, anomaly detection.</p>
+
+<h2>12.9 Fine-tuning and pre-training from scratch</h2>
+<p><strong>Fine-tuning</strong> adapts a pre-trained LLM on a comparatively small domain- or task-specific dataset. (The slide says only a small number of weights are updated. That is true of parameter-efficient methods such as LoRA; full fine-tuning updates all of them.) Two common forms:</p>
+<ul>
+<li><strong>Supervised instruction fine-tuning:</strong> continue training on <strong>input-output example pairs</strong>, typically thousands. Teaches a new task, e.g. question answering in your domain.</li>
+<li><strong>Continued pre-training:</strong> continue the <em>same</em> next-token pre-training on <strong>unlabelled domain text</strong>, with no input-output pairs. Use it when the model must learn <strong>new vocabulary or a new language</strong>, e.g. code completion for an obscure programming language.</li>
+</ul>
+<p><strong>When to fine-tune:</strong> for <strong>specialization</strong> (general models are broad but shallow in niche areas) and <strong>full control over behaviour</strong> (address biases, enforce correctness, refine from feedback).</p>
+<p><strong>Pre-training from scratch</strong> trains on a large corpus with no prior weights, giving a base model that can be used directly or fine-tuned. It is a huge commitment, and makes sense only for: a <strong>unique, large data source</strong> unlike what existing models saw; <strong>domain specificity</strong> even in the base knowledge (medical, legal, code); <strong>full control over the training data</strong> (security, privacy); or <strong>avoiding biases inherited</strong> from third-party models.</p>
+
+<h2>12.10 Third-party APIs vs self-hosted models</h2>
+<table>
+<thead><tr><th>Concern</th><th>Third-party API</th><th>Self-hosted</th></tr></thead>
+<tbody>
+<tr><td>Data security and privacy</td><td>data goes to external servers; regulation may forbid it leaving a region</td><td>data stays in your environment</td></tr>
+<tr><td>Predictable behaviour</td><td>the vendor can update the model without notice, and outputs change</td><td>you control versions and updates</td></tr>
+<tr><td>Vendor lock-in</td><td>dependent on their terms, prices, availability and deprecations</td><td>you keep your autonomy</td></tr>
+</tbody>
+</table>
+<p>The second row is Lecture 11's versioning point in a new form: if the model behind an API changes silently, your system changes without any commit, which is the same "the repo is not the only input" problem.</p>
+
+<h2>12.11 Evaluation</h2>
+<p><strong>Why evaluating LLMs is hard:</strong></p>
+<ul>
+<li><strong>Variable performance:</strong> small changes to the prompt can change results a lot, and a model good on one benchmark can be poor on a slight variation.</li>
+<li><strong>No ground truth:</strong> two equally good summaries can share almost no words, so n-gram metrics such as <strong>BLEU and ROUGE fall short</strong>.</li>
+<li><strong>Domain-specific evaluation:</strong> generic benchmarks miss what a fine-tuned domain model is good at.</li>
+<li><strong>Reliance on human judgment:</strong> expert evaluation is slow and expensive.</li>
+</ul>
+<p><strong>What people use:</strong> <strong>benchmarks</strong> (BIG-bench, the EleutherAI LM Evaluation Harness, the Mosaic Model Gauntlet); <strong>LLMs as evaluators</strong> (LLM-as-a-judge: faster and cheaper than humans and potentially comparable to them); and <strong>human feedback</strong> built into the application (thumbs up/down), which also becomes data for future fine-tuning.</p>
+
+<h2>12.12 Packaging, inference and cost</h2>
+<p><strong>What gets packaged</strong> is often not a bare model: a lightweight call to an LLM API; a <strong>chain</strong> (LangChain, LlamaIndex) that calls an API or a local model; an LLM + tokenizer pipeline (Hugging Face); or an engineered prompt stored as a template. <strong>All of these are still models and pipelines</strong>, so the usual registry, versioning and promotion apply (MLflow has "flavors" for Transformers, LangChain, OpenAI and others).</p>
+<p><strong>Inference:</strong></p>
+<ul>
+<li><strong>Real-time</strong> (chat, Q&amp;A): a pipeline that only calls an external LLM API needs just <strong>CPU</strong> instances for its pre- and post-processing. An <strong>AI gateway</strong> gives one unified endpoint over several LLM providers. Hosting your own open-source or fine-tuned model needs <strong>GPU</strong> instances.</li>
+<li><strong>Batch</strong> (e.g. offline summarization, where immediate answers aren't needed): distribute inference over many machines with Spark.</li>
+</ul>
+<p><strong>Managing cost and performance:</strong></p>
+<ol>
+<li><strong>Start simple, plan for scale:</strong> development speed matters most, so expensive paid APIs are fine at first, but <strong>collect queries and responses</strong> from the start (they become your eval and fine-tuning data).</li>
+<li><strong>Scope your costs:</strong> queries per second, burstiness, cost per query. These decide when to bring a model in-house.</li>
+<li><strong>Reduce costs:</strong> shorter queries, tuned inference settings, smaller models.</li>
+<li><strong>Get human feedback:</strong> cutting cost is easy, but without feedback you can't tell what it did to quality.</li>
+</ol>
+
+<h2>12.13 Two production reference architectures</h2>
+<p>Both run in the production workspace from a release branch and share the same skeleton: a <strong>vector-database update</strong> job (ingest data → compute embeddings), a <strong>log-and-validate</strong> job (evals → compliance checks and pre-deployment tests → register the model as <em>Challenger</em>), a <strong>deployment</strong> job (compare <strong>Champion vs Challenger</strong>; if the challenger wins, move the alias and update the serving endpoint), and a <strong>monitoring</strong> job (ingest inference tables → check performance and drift → publish metrics). Human feedback, metric tables and inference tables are all stored as governed tables.</p>
+<table>
+<thead><tr><th></th><th>RAG with a third-party LLM API</th><th>RAG with a fine-tuned open-source model</th></tr></thead>
+<tbody>
+<tr><td>What is registered and promoted</td><td>the <strong>LLM pipeline</strong> (chain + prompt)</td><td>the <strong>fine-tuned model</strong></td></tr>
+<tr><td>Training step</td><td>none: log the pipeline, then run evals</td><td>fine-tune, then run evals</td></tr>
+<tr><td>Serving</td><td>endpoint calls the provider through an <strong>AI gateway</strong> (CPU is enough)</td><td>endpoint hosts the model itself (GPU)</td></tr>
+</tbody>
+</table>
+
+<h2>12.14 Summary</h2>
+<table>
+<thead><tr><th>Concept</th><th>One-line meaning</th><th>Why it matters</th></tr></thead>
+<tbody>
+<tr><td>MLOps = DataOps + DevOps + ModelOps</td><td>manage data, code and models</td><td>reduce technical and compliance risk; automate</td></tr>
+<tr><td>dev / staging / prod</td><td>develop / test / deploy; trust ↑ and access ↓ toward prod</td><td>every asset passes all three</td></tr>
+<tr><td>Async lifecycles</td><td>new model without new code, or new code without new model</td><td>version them separately</td></tr>
+<tr><td>Deploy code</td><td>promote training code; prod trains on prod data</td><td>locked-down prod, reproducible (= 11.8)</td></tr>
+<tr><td>Deploy models</td><td>promote the trained artifact</td><td>when training is too expensive to repeat</td></tr>
+<tr><td>Model alias</td><td>mutable name (Champion) pointing to a version</td><td>promotion and rollback = move the alias</td></tr>
+<tr><td>Inference tables</td><td>every request and response logged</td><td>retraining data, monitoring, debugging, relabelling</td></tr>
+<tr><td>Fallacy 12</td><td>LLMOps is MLOps plus new components</td><td>same environments, registry, CI/CD, pipelines</td></tr>
+<tr><td>LLM continuum</td><td>prompting → RAG → fine-tuning → pre-training</td><td>start simple; cost and control rise together</td></tr>
+<tr><td>RAG</td><td>retrieve chunks by embedding similarity, put them in the prompt</td><td>fresh and private knowledge, grounding, fewer hallucinations</td></tr>
+<tr><td>RAG vs fine-tuning</td><td>RAG cuts development cost; fine-tuning cuts inference cost</td><td>RAG makes prompts longer</td></tr>
+<tr><td>Instruction FT vs continued pre-training</td><td>input-output pairs vs unlabelled domain text</td><td>new task vs new vocabulary or language</td></tr>
+<tr><td>API vs self-hosted</td><td>privacy, silent model updates, lock-in</td><td>self-hosting gives control</td></tr>
+<tr><td>LLM evaluation</td><td>no single right answer; BLEU/ROUGE fall short</td><td>benchmarks, LLM-as-a-judge, human feedback</td></tr>
+<tr><td>AI gateway</td><td>one endpoint over many LLM providers</td><td>API governance; switch providers easily</td></tr>
+<tr><td>Guardrails</td><td>runtime checks on LLM outputs (8.10)</td><td>constrain harmful or invalid outputs (Jan Q16)</td></tr>
+</tbody>
+</table>
+<hr />
 <h1>Lectures 6–8 check</h1>
 <h2>Practice questions in the exam's style</h2>
 <p>These are not past-exam questions. They're written in the same "why does X exist" style to test Lectures 6–8. Closed book, then read the explanations for the ones you missed.</p>
@@ -1309,14 +1509,19 @@ def test_zscore_centers_and_scales():
 <p>Not past-exam questions: written in the exam's "why does X exist" style to test Lecture 11. Closed book, then read the explanations for the ones you missed.</p>
 <div data-widget="quiz11"></div>
 <hr />
+<h1>Lecture 12 check</h1>
+<h2>Practice questions on MLOps and LLMOps on Databricks</h2>
+<p>Not past-exam questions: written in the exam's "why does X exist" style to test Lecture 12. Closed book, then read the explanations for the ones you missed.</p>
+<div data-widget="quiz12"></div>
+<hr />
 <h1>Past exams</h1>
 <h2>Self-check quiz</h2>
 <div data-widget="quiz"></div>
 
 <h2>Later topics on the exams (detailed notes come when those lectures are uploaded)</h2>
-<p class="muted">Transformers are Lecture 7; feature stores, pipelines, event time and time travel are Lecture 6; testing, lineage, drift and retrain-vs-redesign are Lecture 11. What remains:</p>
+<p class="muted">Transformers are Lecture 7; feature stores, pipelines, event time and time travel are Lecture 6; testing, lineage, drift and retrain-vs-redesign are Lecture 11; RAG, fine-tuning and LLM evaluation in production are Lecture 12. What remains:</p>
 <ul>
-<li><strong>Guardrails</strong> (LLMOps, the lecture after MLOps): filters that block harmful or invalid outputs at runtime.</li>
+<li><strong>Guardrails</strong> (covered in 8.10; the Lecture 12 slides add nothing on them): filters that block harmful or invalid outputs at runtime.</li>
 <li><strong>Hyperparameter tuning:</strong> successive halving (SHA) gives many configurations a small budget, then keeps the best half and doubles their budget. But you must choose many configurations with little budget each, or few with more. HyperBand runs SHA with <strong>several such trade-offs</strong> and covers both.</li>
 <li><strong>Distributed training:</strong> a parameter server is a central node that every worker sends gradients to, which makes it a bottleneck. AllReduce spreads the communication among the workers themselves. Data parallelism copies the model to each device, each with different data. <strong>Model parallelism</strong> splits the model itself across devices, which you need when it doesn't fit on one.</li>
 </ul>
@@ -2219,6 +2424,38 @@ W.quiz11 = root => {
     res.innerHTML = `Score: <b>${sc}/${Qs.length}</b>. ${sc >= Qs.length - 1 ? '🎉 Ready for this block.' : 'Reread the sections named in the explanations, then retake.'}`;
   });
   btn(go, 'Reset', () => { root.innerHTML = ''; W.quiz11(root); }, 'ghost');
+};
+W.quiz12 = root => {
+  root.classList.add('widget');
+  H('div', { class: 'wtitle' }, '📝 Lecture 12: self-check', root);
+  H('p', { class: 'wblurb' }, 'Written for practice, not from a past exam. Answer all, then check.', root);
+  const Qs = [
+    ["In the “deploy code” pattern, what is promoted from dev to staging to production?", ["The trained model artifact", "The training code; production trains its own model on production data", "The training data", "The feature store"], 1, "Code moves; each environment builds its own model (12.3, same idea as 11.8)."],
+    ["When does “deploy models” make more sense than “deploy code”?", ["When the model is retrained weekly", "When training is so expensive that you only want to do it once, e.g. fine-tuning a large LLM", "When prod data is sensitive", "When there is no CI/CD"], 1, "Repeating an expensive training run in every environment costs too much (12.3)."],
+    ["A weekly fraud model gets a new version every week with no code change. This illustrates…", ["training/serving skew", "that model and code lifecycles often run asynchronously", "CACE", "vendor lock-in"], 1, "New model, same code; other projects have new code, same model (12.2)."],
+    ["What is a model alias such as “Champion”?", ["A copy of the model weights", "A mutable name pointing to one version of a registered model", "A model trained on a different catalog", "A backup endpoint"], 1, "Promotion and rollback move the alias (12.4)."],
+    ["According to the LLMOps deck, what is the answer to fallacy 12 (“LLMOps is not MLOps”)?", ["LLMOps needs an entirely new CI/CD stack", "The structure of MLOps stays (environments, registry, CI/CD, pipelines); LLMs add new components", "LLMs don't need monitoring", "LLMOps replaces feature stores"], 1, "Small adjustments to existing tools; same modular structure (12.5)."],
+    ["Your app must answer questions from internal documents that change daily. Cheapest effective option?", ["Pre-train an LLM", "Fine-tune weekly", "RAG over a vector database of the documents", "Raise the temperature"], 2, "RAG handles dynamic, private data without training (12.7, 12.8)."],
+    ["Which statement about RAG versus fine-tuning matches the lecture?", ["RAG reduces inference cost; fine-tuning reduces development cost", "RAG reduces development time and cost; fine-tuning reduces inference time and cost", "Both reduce inference cost equally", "Fine-tuning removes the need for evaluation"], 1, "RAG makes every prompt longer; a fine-tuned model needs shorter prompts (12.8)."],
+    ["A model must learn the syntax of an obscure programming language. Which form of fine-tuning fits?", ["Supervised instruction fine-tuning on Q&A pairs", "Continued pre-training on unlabelled code in that language", "Prompt engineering", "LLM-as-a-judge"], 1, "Continued pre-training teaches new vocabulary or a new language (12.9)."],
+    ["Why do BLEU and ROUGE fall short for evaluating LLM outputs such as summaries?", ["They are too slow", "Two equally good answers can use very different words, so there is no single ground truth to match", "They need GPUs", "They only work in English"], 1, "Hence benchmarks, LLM-as-a-judge and human feedback (12.11)."],
+    ["Which is a reason to self-host an LLM instead of using a third-party API?", ["Faster development at the start", "The vendor can change the model without notice, so behaviour shifts with no change on your side", "APIs cannot be used for RAG", "Self-hosting needs no GPUs"], 1, "Plus data privacy and lock-in (12.10)."],
+    ["An LLM pipeline only calls an external LLM API and does pre/post-processing. What compute does its serving endpoint need?", ["Large GPUs", "CPU instances are enough", "TPUs", "A Spark cluster"], 1, "The heavy model runs at the provider; GPUs are needed when you host the model (12.12)."],
+    ["What are inference tables (every request and response logged) used for?", ["Only billing", "Retraining data, quality monitoring, debugging suspicious predictions, and building a relabelling set", "Replacing the feature store", "Storing model weights"], 1, "The 11.9 logging idea, built into the platform (12.4)."]
+  ];
+  const body = H('div', {}, Qs.map((q, i) => `<div class="q"><p><b>${i + 1}.</b> ${q[0]}</p>${q[1].map((t, j) => `<label class="opt"><input type="radio" name="q12_${i}" value="${j}"> <span>(${'abcd'[j]}) ${t}</span></label>`).join('')}<div class="muted ex" style="display:none;font-size:.88rem"></div></div>`).join(''), root);
+  const go = row(root), res = out(root);
+  btn(go, 'Check my answers', () => {
+    let sc = 0;
+    body.querySelectorAll('.q').forEach((qd, i) => {
+      const pick = qd.querySelector('input:checked'), k = Qs[i][2];
+      qd.querySelectorAll('.opt').forEach(l => { const v = +l.querySelector('input').value; l.classList.toggle('right', v === k); l.classList.toggle('wrong', !!pick && v === +pick.value && v !== k); });
+      if (pick && +pick.value === k) sc++;
+      const ex = qd.querySelector('.ex'); ex.style.display = 'block'; ex.textContent = Qs[i][3];
+    });
+    res.innerHTML = `Score: <b>${sc}/${Qs.length}</b>. ${sc >= Qs.length - 1 ? '🎉 Ready for this block.' : 'Reread the sections named in the explanations, then retake.'}`;
+  });
+  btn(go, 'Reset', () => { root.innerHTML = ''; W.quiz12(root); }, 'ghost');
 };
 </script>
 </body></html>
