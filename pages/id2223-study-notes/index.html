@@ -1694,6 +1694,107 @@ def test_zscore_centers_and_scales():
 </tbody>
 </table>
 <hr />
+<h1>EXTRA: Hyperparameter tuning and distributed training (from the 2022 course)</h1>
+<p class="muted">Not lectures this year, but both past exams asked about them (Jan Q13, Q19, Q20; re-exam Q17, Q20). These notes come from the course's own 2022 slides, <em>Automated Machine Learning</em> (Payberah) and <em>Distributed Deep Learning</em> (Payberah and Dowling), which are public on id2223kth.github.io. They're a better match for the exam than a textbook chapter.</p>
+
+<h2>E.1 Hyperparameter optimization: the landscape</h2>
+<p><strong>The problem:</strong> pick the hyperparameter vector θ from the configuration space Λ = Λ₁ × … × Λₘ that minimizes the validation loss J(θ, X_train, X_valid). Hyperparameters can be <strong>continuous</strong> (learning rate), <strong>integer</strong> (hidden units), <strong>categorical</strong> (activation, layer type) or <strong>conditional</strong> (kernel size only matters if a conv layer was chosen).</p>
+<table>
+<thead><tr><th>Family</th><th>Methods</th><th>Idea</th></tr></thead>
+<tbody>
+<tr><td><strong>Black-box</strong></td><td>grid search, random search</td><td>try configurations, each trained in full</td></tr>
+<tr><td></td><td>population-based (genetic, evolutionary, particle swarm)</td><td>keep a population; improve it by <strong>mutation</strong> (small changes) and <strong>crossover</strong> (combine members)</td></tr>
+<tr><td></td><td><strong>Bayesian optimization</strong></td><td>fit a <strong>surrogate model</strong> to the results so far; an <strong>acquisition function</strong> (e.g. expected improvement) picks the next point, trading off exploration and exploitation</td></tr>
+<tr><td><strong>Multi-fidelity</strong></td><td>learning-curve modelling</td><td>extrapolate a run's learning curve; stop it if it's predicted to end worse than the best so far</td></tr>
+<tr><td></td><td><strong>bandit-based: SHA, HyperBand</strong></td><td>evaluate cheaply first (few epochs or a data subset), spend more only on the promising ones</td></tr>
+</tbody>
+</table>
+<p><strong>Why multi-fidelity?</strong> With large datasets and models, evaluating one configuration in full is expensive. Multi-fidelity methods use <strong>cheap, low-fidelity approximations</strong> of the loss (less data, fewer epochs), trading some accuracy of the estimate for much less runtime.</p>
+
+<h2>E.2 Successive halving (SHA) and HyperBand</h2>
+<p><strong>SHA:</strong> give every configuration a small budget, evaluate them all, <strong>keep the best half</strong> (more generally the top 1/η) and <strong>double</strong> (×η) the budget of the survivors. Repeat until one remains or the maximum budget R is reached. The lecture's example: 8 configurations each get 1/8 of the budget, half are dropped, the 4 survivors get twice as much, and so on.</p>
+<p><strong>SHA's weakness: the "n vs B/n" trade-off.</strong> For a fixed total budget B you must decide <em>in advance</em>:</p>
+<ul>
+<li><strong>many configurations, each with a small budget</strong>: a good configuration that starts slowly can be <strong>killed too early</strong>; or</li>
+<li><strong>few configurations, each with a large budget</strong>: you <strong>waste resources</strong> running poor configurations too long.</li>
+</ul>
+<p><strong>HyperBand fixes this by hedging:</strong> it splits the total budget into <strong>several (n, r) combinations</strong> (number of configurations vs budget per configuration) and runs SHA on each, with fresh random configurations. The <strong>outer loop</strong> iterates over the (n, r) pairs, from "many and cheap" to "few and expensive", and the <strong>inner loop</strong> is SHA with that pair fixed. Since it tries every trade-off, it doesn't need to guess which one suits the problem.</p>
+<div data-widget="sha"></div>
+<p><strong>Exam (Jan Q13):</strong> "What problem does HyperBand address compared to plain successive halving?" → <em>the trade-off between number of configurations and allocated budget.</em> <strong>Exam (re-exam Q17):</strong> "How does HyperBand improve over SHA?" → <em>it tries multiple budget–configuration trade-offs.</em> It doesn't use gradients, remove randomness or use one configuration.</p>
+
+<h2>E.3 Beyond HyperBand: BOHB and ASHA</h2>
+<ul>
+<li><strong>BOHB = Bayesian optimization + HyperBand.</strong> BO alone has strong <strong>final</strong> performance; HyperBand alone has strong <strong>anytime</strong> performance (good results early). BOHB uses HyperBand to decide <strong>how many configurations get which budget</strong>, but replaces HyperBand's random sampling of configurations with a <strong>BO model-based search</strong>. Best of both.</li>
+<li><strong>ASHA (asynchronous SHA)</strong> parallelizes SHA over many workers. Plain SHA waits for a whole rung to finish before promoting anyone, so <strong>stragglers</strong> leave workers idle. ASHA <strong>promotes a configuration to the next rung as soon as it qualifies</strong>, and if nothing can be promoted, it starts a new configuration in the bottom rung. So the number of configurations needn't be fixed in advance.</li>
+</ul>
+<p><strong>Neural architecture search</strong> (the rest of that 2022 lecture; not asked so far): automate architecture design via a <strong>search space</strong> (chain, multi-branch such as ResNet/DenseNet, repeated cells), a <strong>search strategy</strong> (random, RL, evolutionary, Bayesian, or gradient-based: <strong>DARTS</strong> relaxes the choice of operation to a softmax over all operations so the architecture can be optimized by gradient descent), and <strong>performance estimation</strong> (full training costs thousands of GPU-days, hence low-fidelity estimates, learning-curve extrapolation and one-shot models).</p>
+
+<h2>E.4 Why distribute training, and the two kinds of parallelism</h2>
+<p>Training is computationally intensive and slow because of <strong>massive datasets</strong> and <strong>huge numbers of parameters</strong>, and accuracy keeps improving with more data and bigger models. Two ways to scale out:</p>
+<table>
+<thead><tr><th></th><th>Data parallelism</th><th>Model parallelism</th></tr></thead>
+<tbody>
+<tr><td>What's split</td><td>the <strong>data</strong>: a full <strong>copy of the model on every device</strong>, each trained on a different mini-batch</td><td>the <strong>model</strong> itself: different layers or parts on different devices</td></tr>
+<tr><td>When</td><td>the model fits on one device; you want more throughput</td><td><strong>the model doesn't fit on one device</strong></td></tr>
+<tr><td>Communication</td><td>gradients are averaged every step</td><td>activations pass between devices; depends on the architecture</td></tr>
+</tbody>
+</table>
+<p><strong>Data-parallel SGD:</strong> each of k devices computes the gradient on its own mini-batch; the gradients are <strong>averaged</strong>, (1/k) Σⱼ gⱼ; every replica applies the same update w := w − η·ḡ. The design questions are how to aggregate, how often to synchronize, and whether to compress.</p>
+<p><strong>Exam (Jan Q20, re-exam Q20):</strong> "When is model parallelism more appropriate than data parallelism?" → <em>when the model itself is too large to fit on a single device.</em> Dataset size, synchronization frequency and latency are distractors.</p>
+
+<h2>E.5 Aggregation: parameter server, AllReduce, gossip</h2>
+<table>
+<thead><tr><th>Approach</th><th>How</th><th>Weakness</th></tr></thead>
+<tbody>
+<tr><td><strong>Parameter server</strong> (centralized)</td><td>parameters stored outside the workers; workers push gradients to the PS(s) and pull new parameters</td><td>the PS is a <strong>central bottleneck</strong></td></tr>
+<tr><td><strong>AllReduce</strong> (decentralized)</td><td>no PS; every worker holds a full copy of the parameters, and workers exchange updates directly so <strong>all end up with the reduced (summed/averaged) result</strong></td><td>synchronous; a slow worker delays everyone</td></tr>
+<tr><td><strong>Gossip</strong> (decentralized)</td><td>no PS and no global model; each worker exchanges updates with its neighbours</td><td>parameters are only consistent at the end</td></tr>
+</tbody>
+</table>
+<p><strong>Reduce vs AllReduce:</strong> <em>reduce</em> combines arrays from all processes with a function (e.g. sum) and leaves the result at <strong>one root</strong> process; <strong>AllReduce leaves the result on every process</strong>.</p>
+<p><strong>Ways to implement AllReduce:</strong> all-to-all (everyone sends everything to everyone: too many messages); <strong>master-worker</strong> (gather at a master, reduce, send back: the <strong>master is a bottleneck</strong>); tree, round-robin, butterfly; and <strong>ring-AllReduce</strong>.</p>
+<p><strong>Ring-AllReduce:</strong> m processes in a ring, each array cut into m chunks. <strong>Share-reduce phase</strong> (m − 1 steps): each process sends one chunk to its neighbour, which adds it to its own copy (the operator must be associative and commutative) and passes it on. Afterwards each process holds the complete sum of one chunk. <strong>Share-only phase</strong> (m − 1 steps): the finished chunks are passed round the ring without reducing, so every process ends with the whole result.</p>
+<table>
+<thead><tr><th>Network traffic (N elements, m processes)</th><th>Total</th></tr></thead>
+<tbody>
+<tr><td>Master-worker</td><td>2 · N · (m − 1): grows with m, all through one node</td></tr>
+<tr><td>Ring</td><td>2 · (N/m) · (m − 1) per process: about <strong>2N per process no matter how many processes</strong>, spread evenly over all links</td></tr>
+</tbody>
+</table>
+<p><strong>Exam (Jan Q19):</strong> "Why is AllReduce often preferred over a parameter server in large clusters?" → <em>it avoids a single central bottleneck by distributing communication.</em> It doesn't eliminate gradient computation, need fewer GPUs or guarantee asynchronous updates.</p>
+
+<h2>E.6 Synchronization and compression</h2>
+<p>How often replicas synchronize trades <strong>communication traffic against convergence</strong>.</p>
+<table>
+<thead><tr><th>Model</th><th>How</th><th>Trade-off</th></tr></thead>
+<tbody>
+<tr><td><strong>Synchronous</strong></td><td>after every iteration all workers exchange updates; everyone waits for everyone</td><td><strong>stragglers</strong> slow the whole system; high communication cost</td></tr>
+<tr><td><strong>Stale-synchronous</strong></td><td>faster workers may run ahead, but at most <strong>s iterations</strong> ahead of the slowest (a staleness bound)</td><td>less waiting, bounded inconsistency</td></tr>
+<tr><td><strong>Asynchronous</strong></td><td>each worker sends its gradient to the PS when ready; the PS updates without waiting</td><td>no waiting, but gradients are computed on <strong>stale</strong> parameters (delay τ)</td></tr>
+<tr><td><strong>Local SGD</strong></td><td>workers run several local iterations, then average their models</td><td>fewer communications, more computation per round</td></tr>
+</tbody>
+</table>
+<p><strong>Communication compression</strong> sends less data with little effect on convergence: <strong>quantization</strong> (fewer bits per gradient value) and <strong>sparsification</strong> (send only significant gradients, e.g. skip zeros).</p>
+<p><strong>DeepSpeed ZeRO</strong> (the 2022 slides' model-parallel example; its slides are diagrams only): ordinary data parallelism stores a full copy of the parameters, gradients and optimizer state on every device. ZeRO <strong>partitions</strong> them across the data-parallel workers instead (stage 1 the optimizer states, stage 2 also the gradients, stage 3 also the parameters), so models too big for one device can still train with data parallelism.</p>
+
+<h2>E.7 Summary</h2>
+<table>
+<thead><tr><th>Concept</th><th>One-line meaning</th><th>Exam</th></tr></thead>
+<tbody>
+<tr><td>Bayesian optimization</td><td>surrogate model + acquisition function</td><td>strong final performance</td></tr>
+<tr><td>SHA</td><td>keep the best half, double their budget</td><td>must fix n vs B/n in advance</td></tr>
+<tr><td>HyperBand</td><td>run SHA for several (n, r) trade-offs</td><td>Jan Q13, re-exam Q17</td></tr>
+<tr><td>BOHB</td><td>HyperBand budgets + BO-chosen configurations</td><td>anytime + final performance</td></tr>
+<tr><td>ASHA</td><td>promote asynchronously</td><td>no waiting for stragglers</td></tr>
+<tr><td>Data vs model parallelism</td><td>copy the model vs split the model</td><td>Jan Q20, re-exam Q20</td></tr>
+<tr><td>Parameter server</td><td>central store of parameters</td><td>bottleneck</td></tr>
+<tr><td>AllReduce</td><td>every worker ends with the reduced result</td><td>no central bottleneck (Jan Q19)</td></tr>
+<tr><td>Ring-AllReduce</td><td>share-reduce then share-only round a ring</td><td>~2N traffic per process, independent of m</td></tr>
+<tr><td>Sync / stale-sync / async</td><td>wait for all / bounded lag / no waiting</td><td>stragglers vs staleness</td></tr>
+<tr><td>Quantization / sparsification</td><td>fewer bits / fewer values sent</td><td>cut communication</td></tr>
+</tbody>
+</table>
+<hr />
 <h1>Lectures 6–8 check</h1>
 <h2>Practice questions in the exam's style</h2>
 <p>These are not past-exam questions. They're written in the same "why does X exist" style to test Lectures 6–8. Closed book, then read the explanations for the ones you missed.</p>
@@ -1703,6 +1804,11 @@ def test_zscore_centers_and_scales():
 <h2>Practice questions on fine-tuning and RAG</h2>
 <p>Not past-exam questions: written in the exam's "why does X exist" style to test Lectures 9 and 10. Closed book, then read the explanations for the ones you missed.</p>
 <div data-widget="quiz910"></div>
+<hr />
+<h1>EXTRA check</h1>
+<h2>Practice questions on hyperparameter tuning and distributed training</h2>
+<p>Not past-exam questions: written in the exam's style to test the EXTRA section. Closed book, then read the explanations for the ones you missed.</p>
+<div data-widget="quizx"></div>
 <hr />
 <h1>Lecture 11 check</h1>
 <h2>Practice questions on MLOps</h2>
@@ -1718,13 +1824,8 @@ def test_zscore_centers_and_scales():
 <h2>Self-check quiz</h2>
 <div data-widget="quiz"></div>
 
-<h2>Later topics on the exams (detailed notes come when those lectures are uploaded)</h2>
-<p class="muted">Transformers are Lecture 7; feature stores, pipelines, event time and time travel are Lecture 6; testing, lineage, drift and retrain-vs-redesign are Lecture 11; fine-tuning is Lecture 9, RAG and agents Lecture 10, and running them in production Lecture 12. What remains:</p>
-<ul>
-<li><strong>Guardrails</strong> (covered in 8.10; the Lecture 12 slides add nothing on them): filters that block harmful or invalid outputs at runtime.</li>
-<li><strong>Hyperparameter tuning:</strong> successive halving (SHA) gives many configurations a small budget, then keeps the best half and doubles their budget. But you must choose many configurations with little budget each, or few with more. HyperBand runs SHA with <strong>several such trade-offs</strong> and covers both.</li>
-<li><strong>Distributed training:</strong> a parameter server is a central node that every worker sends gradients to, which makes it a bottleneck. AllReduce spreads the communication among the workers themselves. Data parallelism copies the model to each device, each with different data. <strong>Model parallelism</strong> splits the model itself across devices, which you need when it doesn't fit on one.</li>
-</ul>
+<h2>Where each past-exam topic is covered</h2>
+<p class="muted">Every question on both past exams now has a section: transformers are Lecture 7; feature stores, pipelines, event time and time travel Lecture 6; guardrails 8.10; testing, lineage, drift and retrain-vs-redesign Lecture 11; HyperBand, AllReduce and model parallelism the EXTRA section (from the 2022 course). This year's new material, fine-tuning (Lecture 9), RAG and agents (Lecture 10) and LLMOps (Lecture 12), wasn't on either past exam, so expect new questions there.</p>
 <h2>Study routine</h2>
 <ol>
 <li>Read one lecture section, then explain it out loud without notes. Then answer the matching past-exam questions closed-book (each section names them), and for Lectures 6–8 and 11 the self-checks above.</li>
@@ -2639,6 +2740,60 @@ W.quiz910 = root => {
     res.innerHTML = `Score: <b>${sc}/${Qs.length}</b>. ${sc >= Qs.length - 1 ? '🎉 Ready for this block.' : 'Reread the sections named in the explanations, then retake.'}`;
   });
   btn(go, 'Reset', () => { root.innerHTML = ''; W.quiz910(root); }, 'ghost');
+};
+
+W.sha = root => {
+  card(root, 'successive halving vs HyperBand', 'Total budget fixed. Pick how many configurations SHA starts with: each round keeps the best half and doubles their budget. HyperBand runs every bracket below instead of betting on one.');
+  const R = 64;
+  let n = 16;
+  const rw = row(root);
+  slider(rw, 'configurations n (SHA)', 1, 64, 1, n, x => { n = Math.pow(2, Math.round(Math.log2(Math.max(1, x)))); draw(); });
+  const o = out(root);
+  function rungs(n0) {
+    const r0 = R / n0, rs = []; let k = n0, r = r0;
+    while (k >= 1) { rs.push([k, r]); if (k === 1) break; k = k / 2; r = r * 2; }
+    return rs;
+  }
+  function draw() {
+    const rs = rungs(n);
+    const lines = rs.map(([k, r]) => `${k} config${k > 1 ? 's' : ''} × ${r} epoch${r !== 1 ? 's' : ''}`).join(' → ');
+    const first = rs[0][1];
+    const note = first < 4 ? 'Each configuration first gets under 4 epochs: a slow starter can be killed too early.' :
+      n <= 2 ? 'Very few configurations get lots of budget: if they are bad, the budget is wasted.' : 'A middle trade-off.';
+    const brackets = [64, 16, 4, 1].map(n0 => rungs(n0).map(([k, r]) => `${k}×${r}`).join('→')).join('<br>');
+    o.innerHTML = `<b>SHA with n = ${n}:</b> ${lines}. ${note}<br><br><b>HyperBand</b> (max ${R} epochs per configuration, η = 2) runs brackets from "many and cheap" to "few and expensive", each a full SHA:<br>${brackets}`;
+  }
+  setTimeout(draw);
+};
+
+W.quizx = root => {
+  root.classList.add('widget');
+  H('div', { class: 'wtitle' }, '📝 EXTRA: self-check', root);
+  H('p', { class: 'wblurb' }, 'Written for practice, not from a past exam. Answer all, then check.', root);
+  const Qs = [
+    ["What decision does plain successive halving force you to make in advance?", ["The learning rate", "Whether to try many configurations with a small budget each or few with a large budget each", "Which GPU to use", "Whether to use Bayesian optimization"], 1, "The n vs B/n trade-off (E.2)."],
+    ["How does HyperBand handle that decision?", ["It picks the best trade-off by gradient descent", "It runs SHA for several (n, r) combinations, from many-and-cheap to few-and-expensive", "It uses a single configuration", "It removes randomness"], 1, "Outer loop over (n, r), inner loop SHA (E.2)."],
+    ["What does BOHB change compared with HyperBand?", ["It removes budgets", "It chooses the configurations with Bayesian optimization instead of random sampling", "It trains only one model", "It replaces SHA with grid search"], 1, "HyperBand decides budgets; BO decides which configurations (E.3)."],
+    ["Why was ASHA introduced?", ["To use fewer configurations", "Plain SHA waits for a whole rung, so stragglers leave workers idle; ASHA promotes configurations as soon as possible", "To remove early stopping", "To compute gradients faster"], 1, "Asynchrony maximizes parallelism (E.3)."],
+    ["A 70B-parameter model doesn't fit in one GPU's memory. Which approach is needed?", ["Data parallelism", "Model parallelism (or partitioning such as ZeRO)", "A larger batch", "Asynchronous SGD"], 1, "Split the model when it can't fit on one device (E.4)."],
+    ["In data-parallel training, what does each device hold?", ["A different part of the model", "A full copy of the model, trained on a different mini-batch", "Only the gradients", "Only the optimizer state"], 1, "Replicate the model; split the data (E.4)."],
+    ["What is the difference between reduce and AllReduce?", ["Reduce sums; AllReduce averages", "Reduce leaves the result at one root process; AllReduce leaves it on every process", "AllReduce needs a parameter server", "There is none"], 1, "E.5."],
+    ["Why does ring-AllReduce scale better than master-worker AllReduce?", ["It sends no data", "Per-process traffic stays about 2N whatever the number of processes, and no single node carries everything", "It uses gossip", "It skips the reduce step"], 1, "Master-worker traffic grows with m through one node (E.5)."],
+    ["What is the main drawback of fully synchronous data-parallel training?", ["Stale gradients", "Every worker waits for the slowest one (stragglers)", "It cannot use AllReduce", "It never converges"], 1, "Asynchronous training avoids waiting but uses stale parameters (E.6)."]
+  ];
+  const body = H('div', {}, Qs.map((q, i) => `<div class="q"><p><b>${i + 1}.</b> ${q[0]}</p>${q[1].map((t, j) => `<label class="opt"><input type="radio" name="qx_${i}" value="${j}"> <span>(${'abcd'[j]}) ${t}</span></label>`).join('')}<div class="muted ex" style="display:none;font-size:.88rem"></div></div>`).join(''), root);
+  const go = row(root), res = out(root);
+  btn(go, 'Check my answers', () => {
+    let sc = 0;
+    body.querySelectorAll('.q').forEach((qd, i) => {
+      const pick = qd.querySelector('input:checked'), k = Qs[i][2];
+      qd.querySelectorAll('.opt').forEach(l => { const v = +l.querySelector('input').value; l.classList.toggle('right', v === k); l.classList.toggle('wrong', !!pick && v === +pick.value && v !== k); });
+      if (pick && +pick.value === k) sc++;
+      const ex = qd.querySelector('.ex'); ex.style.display = 'block'; ex.textContent = Qs[i][3];
+    });
+    res.innerHTML = `Score: <b>${sc}/${Qs.length}</b>. ${sc >= Qs.length - 1 ? '🎉 Ready for this block.' : 'Reread the sections named in the explanations, then retake.'}`;
+  });
+  btn(go, 'Reset', () => { root.innerHTML = ''; W.quizx(root); }, 'ghost');
 };
 
 W.quiz11 = root => {
